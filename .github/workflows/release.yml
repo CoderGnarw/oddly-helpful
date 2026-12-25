@@ -45,7 +45,8 @@ jobs:
           $found = Get-ChildItem "$env:RUNNER_TEMP\godot\templates" -Recurse -Filter "windows_release_x86_64.exe" | Select-Object -First 1
           if (-not $found) { throw "Export template not found after unzip" }
           Copy-Item "$($found.DirectoryName)\*" $tplDir -Recurse -Force
-          $godotExe = Get-ChildItem "$env:RUNNER_TEMP\godot" -Filter "*_win64.exe" | Select-Object -First 1
+          $godotExe = Get-ChildItem "$env:RUNNER_TEMP\godot" -Filter "*_win64_console.exe" | Select-Object -First 1
+          if (-not $godotExe) { $godotExe = Get-ChildItem "$env:RUNNER_TEMP\godot" -Filter "*_win64.exe" | Select-Object -First 1 }
           if (-not $godotExe) { throw "Godot executable not found after unzip" }
           "GODOT=$($godotExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
 
@@ -56,16 +57,14 @@ jobs:
       - name: Import, smoke test and export game
         shell: pwsh
         run: |
-          & $env:GODOT --headless --path game --import
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $env:GODOT --headless --path game -- --smoke-test
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          try { Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE -ErrorAction Stop } catch { Write-Host "Defender exclusion could not be added: $($_.Exception.Message)" }
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--import') -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--','--smoke-test') -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
           New-Item -ItemType Directory -Force -Path "game\build\windows" | Out-Null
-          & $env:GODOT --headless --path game --export-release "Windows Desktop" "game/build/windows/OddlyHelpful.exe"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--export-release','Windows Desktop','game/build/windows/OddlyHelpful.exe') -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
           if (-not (Test-Path "game\build\windows\OddlyHelpful.exe")) { throw "Export produced no exe" }
-
       - name: Build installer with Inno Setup
         shell: pwsh
         run: |

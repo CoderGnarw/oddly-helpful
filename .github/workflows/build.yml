@@ -49,64 +49,44 @@ jobs:
           $found = Get-ChildItem "$env:RUNNER_TEMP\godot\templates" -Recurse -Filter "windows_release_x86_64.exe" | Select-Object -First 1
           if (-not $found) { throw "Export template not found after unzip" }
           Copy-Item "$($found.DirectoryName)\*" $tplDir -Recurse -Force
-          $godotExe = Get-ChildItem "$env:RUNNER_TEMP\godot" -Filter "*_win64.exe" | Select-Object -First 1
+          $godotExe = Get-ChildItem "$env:RUNNER_TEMP\godot" -Filter "*_win64_console.exe" | Select-Object -First 1
+          if (-not $godotExe) { $godotExe = Get-ChildItem "$env:RUNNER_TEMP\godot" -Filter "*_win64.exe" | Select-Object -First 1 }
           if (-not $godotExe) { throw "Godot executable not found after unzip" }
           "GODOT=$($godotExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Import project
         shell: pwsh
         run: |
-          & $env:GODOT --headless --path game --import
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--import') -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
       - name: Smoke test (boot the street, then quit clean)
         shell: pwsh
         run: |
-          & $env:GODOT --headless --path game -- --smoke-test
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
+          $out = "$env:RUNNER_TEMP\smoke-out.txt"
+          $err = "$env:RUNNER_TEMP\smoke-err.txt"
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--','--smoke-test') -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+          Get-Content $out -ErrorAction SilentlyContinue | Select-Object -Last 12 | ForEach-Object { Write-Host "::error::SMOKE $_" }
+          Get-Content $err -ErrorAction SilentlyContinue | Select-Object -Last 12 | ForEach-Object { Write-Host "::error::SMOKEERR $_" }
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
       - name: Export Windows build
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Continue'
-          $summary = @()
-          try { Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE -ErrorAction Stop; $summary += "exclusion=added" } catch { $summary += "exclusion=FAILED $($_.Exception.Message)" }
           New-Item -ItemType Directory -Force -Path "upload\OddlyHelpful" | Out-Null
-          & $env:GODOT --headless --path game --export-release "Windows Desktop" "upload/OddlyHelpful/OddlyHelpful.exe"
-          $summary += "godotExit=$LASTEXITCODE"
-          $summary += "exeNow=$(Test-Path 'upload\OddlyHelpful\OddlyHelpful.exe') pckNow=$(Test-Path 'upload\OddlyHelpful\OddlyHelpful.pck')"
-          $filesNow = Get-ChildItem "upload\OddlyHelpful" -File -ErrorAction SilentlyContinue
-          $summary += "filesNow=$(($filesNow | ForEach-Object { "$($_.Name):$($_.Length)" }) -join ',')"
-          New-Item -ItemType Directory -Force -Path "portable-build" | Out-Null
-          if (Test-Path "upload\OddlyHelpful\OddlyHelpful.exe") { Copy-Item "upload\OddlyHelpful\OddlyHelpful.exe" "portable-build\" -Force }
-          if (Test-Path "upload\OddlyHelpful\OddlyHelpful.pck") { Copy-Item "upload\OddlyHelpful\OddlyHelpful.pck" "portable-build\" -Force }
-          try { Compress-Archive -Path "portable-build\*" -DestinationPath "OddlyHelpful-windows.zip" -Force -ErrorAction Stop; $summary += "zip=created" } catch { $summary += "zip=FAILED $($_.Exception.Message)" }
-          $summary += "zipNow=$(Test-Path 'OddlyHelpful-windows.zip')"
-          Start-Sleep -Seconds 20
-          $summary += "after20 exe=$(Test-Path 'upload\OddlyHelpful\OddlyHelpful.exe') pck=$(Test-Path 'upload\OddlyHelpful\OddlyHelpful.pck') zip=$(Test-Path 'OddlyHelpful-windows.zip') portable=$((Get-ChildItem 'portable-build' -File -ErrorAction SilentlyContinue).Name -join ',')"
-          try { $st = Get-MpComputerStatus -ErrorAction Stop; $summary += "rtProtection=$($st.RealTimeProtectionEnabled)" } catch { $summary += "mpStatus=FAILED $($_.Exception.Message)" }
-          try { $summary += "exclusions=$((Get-MpPreference -ErrorAction Stop).ExclusionPath -join ';')" } catch { $summary += "exclusions=FAILED $($_.Exception.Message)" }
-          try { $th = @(Get-MpThreatDetection -ErrorAction Stop); $summary += "threats=$($th.Count)"; foreach ($t in $th) { $summary += "threat=$($t.Resources -join ';')" } } catch { $summary += "threats=FAILED $($_.Exception.Message)" }
-          $summary -join " || " | Out-File -FilePath "diag.txt" -Encoding utf8
-          Write-Host "::error::DIAGFINAL $($summary -join ' || ')"
-          if (-not (Test-Path "upload\OddlyHelpful\OddlyHelpful.exe")) { throw "Export produced no exe (see DIAGFINAL)" }
-      - name: Diagnose export location
-        shell: pwsh
-        run: |
-          Write-Host "::error::DIAG2 start"
-          if (Test-Path "diag.txt") { Write-Host "::error::DIAG2 diagfile: $((Get-Content 'diag.txt' -Raw) -replace '[\r\n]+',' ')" }
-          Write-Host "::error::DIAG2 upload=$((Get-ChildItem "$env:GITHUB_WORKSPACE\upload" -Recurse -File -ErrorAction SilentlyContinue).Name -join ',') portable=$((Get-ChildItem "$env:GITHUB_WORKSPACE\portable-build" -File -ErrorAction SilentlyContinue).Name -join ',') zip=$(Test-Path "$env:GITHUB_WORKSPACE\OddlyHelpful-windows.zip")"
-          Write-Host "::error::DIAG2 end"
+          $out = "$env:RUNNER_TEMP\export-out.txt"
+          $err = "$env:RUNNER_TEMP\export-err.txt"
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--export-release','Windows Desktop','upload/OddlyHelpful/OddlyHelpful.exe') -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+          Get-Content $out -ErrorAction SilentlyContinue | Select-Object -Last 6 | ForEach-Object { Write-Host "::error::EXPORT $_" }
+          Get-Content $err -ErrorAction SilentlyContinue | Select-Object -Last 6 | ForEach-Object { Write-Host "::error::EXPORTERR $_" }
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          if (-not (Test-Path "upload\OddlyHelpful\OddlyHelpful.exe")) { throw "Export produced no exe" }
+          Get-ChildItem "upload\OddlyHelpful" -File | ForEach-Object { Write-Host "::error::EXPORTED $($_.Name) size=$($_.Length)" }
       - name: Collect portable build
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\portable-build" | Out-Null
-          $zip = "$env:GITHUB_WORKSPACE\OddlyHelpful-windows.zip"
-          $zip2 = "$env:RUNNER_TEMP\OddlyHelpful-windows.zip"
-          if ((Test-Path $zip) -and -not (Test-Path "$env:GITHUB_WORKSPACE\portable-build\OddlyHelpful-windows.zip")) { Copy-Item $zip "$env:GITHUB_WORKSPACE\portable-build\" -Force }
-          if (Test-Path $zip2) { Copy-Item $zip2 "$env:GITHUB_WORKSPACE\portable-build\" -Force }
-          $collected = Get-ChildItem "$env:GITHUB_WORKSPACE\portable-build" -File -ErrorAction SilentlyContinue
-          Write-Host "::error::DIAG2 collected=$(($collected | ForEach-Object { "$($_.Name):$($_.Length)" }) -join ',')"
+          Copy-Item "upload\OddlyHelpful\*" "$env:GITHUB_WORKSPACE\portable-build\" -Force
+          $collected = Get-ChildItem "$env:GITHUB_WORKSPACE\portable-build" -File
+          $collected | ForEach-Object { Write-Host "collected $($_.Name) $($_.Length) bytes" }
           if (-not $collected) { throw "portable-build ended up empty" }
       - name: Upload portable build artifact
         uses: actions/upload-artifact@v7
