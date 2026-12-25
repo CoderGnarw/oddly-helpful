@@ -43,26 +43,33 @@ func _ready() -> void:
 	_diag_build()
 
 
-## Diagnostics for the render harness: report what actually loaded, how big
-## each placed subject is, and where the camera ends up. Surfaced via the
-## render step so a mis-scaled or missing subject is visible without a GPU.
+## Diagnostics for the render harness: walk the FULL tree recursively so
+## nested GLTF/OBJ meshes are counted, report scene bounds, what loaded, how
+## big each subject is, and where the camera ends up. Surfaced via the render
+## step so a mis-scaled or missing subject is visible without a GPU.
 func _diag_build() -> void:
-	var total := 0
-	var meshes := 0
-	var i := 0
-	for child in get_children():
-		total += 1
-		if child is MeshInstance3D:
-			meshes += 1
-			i += 1
-			var aabb: AABB = child.get_aabb()
-			print("DIAG node=%d type=%s pos=%s aabb=%s" % [
-				i, child.get_class(), str(child.global_position), str(aabb)
-			])
-	print("DIAG children=%d mesh_instances=%d" % [total, meshes])
+	var all_meshes: Array = _collect_meshes(self)
+	print("DIAG total_mesh_instances=%d" % all_meshes.size())
+	var scene_min := Vector3(1e9, 1e9, 1e9)
+	var scene_max := Vector3(-1e9, -1e9, -1e9)
+	for m in all_meshes:
+		var aabb: AABB = m.get_aabb()
+		var gp := m.global_transform * aabb
+		scene_min = min(scene_min, gp.position)
+		scene_max = max(scene_max, gp.position + gp.size)
+	print("DIAG scene_bounds min=%s max=%s" % [str(scene_min), str(scene_max)])
 	for pose in _poses.keys():
 		var p: Dictionary = _poses[pose]
 		print("DIAG pose=%s cam_pos=%s look=%s" % [pose, str(p["pos"]), str(p["look"])])
+
+
+func _collect_meshes(node: Node) -> Array:
+	var out: Array = []
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			out.append(child)
+		out += _collect_meshes(child)
+	return out
 
 
 ## Build the cozy WorldEnvironment: warm cream-horizon procedural sky, Filmic
