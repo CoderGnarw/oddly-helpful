@@ -1,0 +1,2 @@
+6bcca2c512423b52ad5c33732c82b53d7a261f26 - gh release view exit=1 output=release not found
+6bcca2c512423b52ad5c33732c82b53d7a261f26 - gh release create exit=0 output=https://github.com/CoderGnarw/oddly-helpful/releases/tag/portable-6bcca2c
