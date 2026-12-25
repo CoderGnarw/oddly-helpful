@@ -57,6 +57,28 @@ func _ready() -> void:
 	_build_workshop_corner()
 	_build_character()
 	_setup_camera()
+	_diag_build()
+
+
+## Lightweight DIAG emission for CI: confirms the scene built and the restyle
+## pass tinted the expected number of meshes. Kept minimal so it does not
+## clutter the render output.
+func _diag_build() -> void:
+	var total := 0
+	for child in get_children():
+		total += _count_meshes(child)
+	print("DIAG total_mesh_instances=%d" % total)
+	for pose in _poses.keys():
+		var p: Dictionary = _poses[pose]
+		print("DIAG pose=%s cam_pos=%s look=%s" % [pose, p["pos"], p["look"]])
+
+func _count_meshes(node: Node) -> int:
+	var n := 0
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			n += 1
+		n += _count_meshes(child)
+	return n
 
 
 ## Build the cozy WorldEnvironment: warm cream-horizon procedural sky, Filmic
