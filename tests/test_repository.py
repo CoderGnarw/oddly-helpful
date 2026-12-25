@@ -186,7 +186,7 @@ class TestGodotProject(unittest.TestCase):
 
     def test_export_preset_windows(self):
         preset = (GAME / "export_presets.cfg").read_text(encoding="utf-8")
-        self.assertIn('name="Windows Desktop"', preset)
+        self.assertIn('name="WindowsDesktop"', preset)
         self.assertIn('platform="Windows Desktop"', preset)
         self.assertIn("data/*.json", preset)
 
