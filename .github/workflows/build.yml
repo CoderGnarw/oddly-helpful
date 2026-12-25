@@ -68,19 +68,12 @@ jobs:
       - name: Export Windows build
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path "game\build\windows" | Out-Null
-          & $env:GODOT --headless --path game --export-release "Windows Desktop" "game/build/windows/OddlyHelpful.exe"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path "game\build\windows\OddlyHelpful.exe")) { throw "Export produced no exe" }
-
-      - name: Stage portable build for upload
-        shell: pwsh
-        run: |
           New-Item -ItemType Directory -Force -Path "upload\OddlyHelpful" | Out-Null
-          Copy-Item "game\build\windows\*" "upload\OddlyHelpful\" -Recurse -Force
-          $staged = Get-ChildItem "upload\OddlyHelpful" -Recurse -File
-          $staged | ForEach-Object { Write-Host "staged: $($_.FullName)" }
-          if (-not $staged) { throw "No files were staged for upload" }
+          & $env:GODOT --headless --path game --export-release "Windows Desktop" "upload/OddlyHelpful/OddlyHelpful.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $produced = Get-ChildItem "upload\OddlyHelpful" -Recurse -File
+          $produced | ForEach-Object { Write-Host "exported: $($_.FullName)" }
+          if (-not (Test-Path "upload\OddlyHelpful\OddlyHelpful.exe")) { throw "Export produced no exe" }
 
       - name: Upload portable build artifact
         uses: actions/upload-artifact@v4
