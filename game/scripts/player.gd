@@ -302,7 +302,7 @@ func _update_held(delta: float) -> void:
 	var desired := hold_anchor.global_position
 	# Pull the hold point in when a wall is closer than the anchor, so
 	# carried things do not clip through the workshop (cozy, not magic).
-	var space := get_world_3d().direct_space_state()
+	var space := get_world_3d().direct_space_state
 	var from_pos := camera.global_position
 	var query := PhysicsRayQueryParameters3D.create(from_pos, desired, 1)
 	var hit: Dictionary = space.intersect_ray(query)
@@ -348,7 +348,7 @@ func _update_ghost() -> void:
 	var from_pos := camera.global_position
 	var forward := -camera.global_transform.basis.z
 	var to_pos := from_pos + forward * 4.2
-	var space := get_world_3d().direct_space_state()
+	var space := get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(from_pos, to_pos, 1)
 	var hit: Dictionary = space.intersect_ray(query)
 	if hit.is_empty():

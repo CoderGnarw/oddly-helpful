@@ -32,8 +32,8 @@ func _ready() -> void:
 	physics_mat.roughness = 0.9
 	physics_mat.bounce = 0.05  # cozy physics: almost no bounce (H7)
 	physics_material_override = physics_mat
-	linear_damp_mode = RigidBody3D.DAMPING_MODE_COMBINE
-	angular_damp_mode = RigidBody3D.DAMPING_MODE_COMBINE
+	linear_damp_mode = RigidBody3D.DAMP_MODE_COMBINE
+	angular_damp_mode = RigidBody3D.DAMP_MODE_COMBINE
 	body_entered.connect(_on_body_entered)
 
 
