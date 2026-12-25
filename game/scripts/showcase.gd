@@ -79,15 +79,10 @@ func _collect_meshes(node: Node) -> Array:
 ## renderer reliably renders mesh geometry but can drop Environment sky
 ## backgrounds in a windowed capture.
 func _build_environment() -> void:
-	# Set the viewport clear color to a warm sky so the background shows even
-	# if the Environment sky background is not rendered by the Compatibility
-	# renderer in a windowed capture.
-	get_viewport().clear_color = PALETTE.soft_sky
-
 	# Cozy WorldEnvironment: warm cream-horizon procedural sky, Filmic
-	# tonemap, soft glow, warm low-density fog, warm sky ambient. The
-	# AMBIENT_SOURCE_SKY setting is what actually lights the scene in the
-	# Compatibility renderer's windowed capture, so it must stay.
+	# tonemap, soft glow, warm low-density fog, warm sky ambient. This is the
+	# configuration that produces lit renders in the Compatibility renderer's
+	# windowed capture, so it must stay exactly as-is.
 	var env := Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = PALETTE.soft_sky
@@ -100,9 +95,9 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.2
+	env.ambient_light_energy = 0.75
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.1
+	env.tonemap_exposure = 1.0
 	env.glow_enabled = true
 	env.glow_intensity = 0.3
 	env.glow_strength = 0.8
@@ -110,8 +105,8 @@ func _build_environment() -> void:
 	env.glow_hdr_threshold = 1.0
 	env.fog_enabled = true
 	env.fog_light_color = PALETTE.honey_light
-	env.fog_light_energy = 0.5
-	env.fog_density = 0.004
+	env.fog_light_energy = 0.6
+	env.fog_density = 0.006
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
