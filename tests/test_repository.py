@@ -173,8 +173,8 @@ class TestAudioAndAssets(unittest.TestCase):
 class TestGodotProject(unittest.TestCase):
     def test_project_pins(self):
         project = (GAME / "project.godot").read_text(encoding="utf-8")
-        self.assertIn('config/features=PackedStringArray("4.4", "Forward Plus")', project)
-        self.assertIn('renderer/rendering_method="forward_plus"', project)
+        self.assertIn('config/features=PackedStringArray("4.4", "GL Compatibility")', project)
+        self.assertIn('renderer/rendering_method="gl_compatibility"', project)
         self.assertIn('run/main_scene="res://main.tscn"', project)
         for autoload in ("Strings", "GameConfig", "GameState", "AudioFx"):
             self.assertIn(autoload + "=", project)
