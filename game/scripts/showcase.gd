@@ -21,12 +21,12 @@ const STREET_X := -8.0
 const WORKSHOP_X := 5.0
 const CHARACTER_X := 18.0
 
-# Easily tunable per-asset scale (meters). Kenney models vary; these are the
-# starting values, adjusted after the first render if a subject reads wrong.
-const HOUSE_SCALE := Vector3(1.0, 1.0, 1.0)
-const STREET_SCALE := Vector3(1.0, 1.0, 1.0)
-const WORKSHOP_SCALE := Vector3(1.0, 1.0, 1.0)
-const CHARACTER_SCALE := Vector3(1.0, 1.0, 1.0)
+# Kenney/Quaternius models are authored small; these scales bring them to
+# human-readable size so the camera (a few metres away) sees them clearly.
+const HOUSE_SCALE := Vector3(3.5, 3.5, 3.5)
+const STREET_SCALE := Vector3(3.0, 3.0, 3.0)
+const WORKSHOP_SCALE := Vector3(2.5, 2.5, 2.5)
+const CHARACTER_SCALE := Vector3(2.0, 2.0, 2.0)
 
 var _camera: Camera3D
 var _poses: Dictionary = {}
@@ -119,7 +119,7 @@ func _build_environment() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = PALETTE.honey_light
 	env.fog_light_energy = 0.6
-	env.fog_density = 0.015
+	env.fog_density = 0.006
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
@@ -145,7 +145,7 @@ func _build_environment() -> void:
 func _build_ground() -> void:
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(120.0, 120.0)
+	plane.size = Vector2(80.0, 80.0)
 	plane.material = MaterialLibrary.make_material(PALETTE, PALETTE.sage_green, "plaster")
 	ground.mesh = plane
 	ground.position = Vector3(0.0, 0.0, 0.0)
@@ -201,12 +201,21 @@ func _build_character() -> void:
 
 
 ## Load an asset, place it, restyle it, and return the placed node (or null).
+## Handles both PackedScene (GLB/GLTF) and raw Mesh (OBJ) resources.
 func _add_asset(path: String, pos: Vector3, scale: Vector3, role: String) -> Node3D:
-	var scene := load(path) as PackedScene
-	if scene == null:
+	var res := load(path)
+	if res == null:
 		push_warning("Showcase: asset missing at " + path)
 		return null
-	var inst := scene.instantiate() as Node3D
+	var inst: Node3D
+	if res is PackedScene:
+		inst = (res as PackedScene).instantiate() as Node3D
+	elif res is Mesh:
+		inst = MeshInstance3D.new()
+		(inst as MeshInstance3D).mesh = res as Mesh
+	else:
+		push_warning("Showcase: unsupported asset type at " + path)
+		return null
 	if inst == null:
 		push_warning("Showcase: asset did not instantiate at " + path)
 		return null
@@ -221,10 +230,12 @@ func _setup_camera() -> void:
 	_camera = Camera3D.new()
 	add_child(_camera)
 	_camera.current = true
-	_poses["house"] = {"pos": Vector3(HOUSE_X - 8.0, 5.0, 12.0), "look": Vector3(HOUSE_X, 3.0, 0.0)}
-	_poses["street"] = {"pos": Vector3(STREET_X - 6.0, 4.5, 10.0), "look": Vector3(STREET_X, 2.0, 0.0)}
-	_poses["workshop"] = {"pos": Vector3(WORKSHOP_X - 7.0, 5.0, 9.0), "look": Vector3(WORKSHOP_X, 1.5, -1.0)}
-	_poses["character"] = {"pos": Vector3(CHARACTER_X - 6.0, 3.0, 8.0), "look": Vector3(CHARACTER_X, 1.2, 0.0)}
+	# Cameras sit a few metres from each subject at a comfortable eye height,
+	# framing the subject with sky/ground visible around it.
+	_poses["house"] = {"pos": Vector3(HOUSE_X - 7.0, 4.0, 7.0), "look": Vector3(HOUSE_X, 3.0, 0.0)}
+	_poses["street"] = {"pos": Vector3(STREET_X - 5.0, 4.0, 6.0), "look": Vector3(STREET_X, 2.0, 0.0)}
+	_poses["workshop"] = {"pos": Vector3(WORKSHOP_X - 5.0, 4.0, 6.0), "look": Vector3(WORKSHOP_X, 1.5, -1.0)}
+	_poses["character"] = {"pos": Vector3(CHARACTER_X - 4.0, 3.0, 5.0), "look": Vector3(CHARACTER_X, 1.5, 0.0)}
 
 
 ## Apply a named camera pose. Returns true if the pose exists.
