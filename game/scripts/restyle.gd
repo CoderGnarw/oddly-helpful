@@ -88,6 +88,21 @@ static func restyle_mesh(mesh: MeshInstance3D, palette: Palette, role_name: Stri
 		# and for bare primitives.
 		mesh.material_override = MaterialLibrary.by_role(palette, role_name)
 
+	# Tint vertex colors so the palette shift renders even when the
+	# Compatibility renderer drops material_override in a windowed capture.
+	# Vertex colors are geometry data, so they always render; textures live
+	# in albedo_texture and are unaffected by this pass.
+	if mesh.mesh is ArrayMesh:
+		var am: ArrayMesh = mesh.mesh as ArrayMesh
+		for i in am.get_surface_count():
+			var arr: Dictionary = am.surface_get_arrays(i)
+			if arr.has("color"):
+				var cols = arr["color"]
+				for j in cols.size():
+					cols[j] = cols[j].lerp(target, 0.3)
+				arr["color"] = cols
+				am.surface_update_arrays(i, arr)
+
 ## Collect every MeshInstance3D under a node, recursively.
 static func _meshes_under(node: Node) -> Array:
 	var found := []
