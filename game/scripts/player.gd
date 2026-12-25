@@ -318,7 +318,7 @@ func _update_held(delta: float) -> void:
 		var drag_pos := global_position + forward * float(GameConfig.feel_value("drag_distance", 2.3))
 		# Keep the height it was picked up at: it slides along its floor.
 		drag_pos.y = holdable.global_position.y
-		var previous := holdable.global_position
+		var previous: Vector3 = holdable.global_position
 		holdable.global_position = drag_pos
 		held_velocity = (drag_pos - previous) / maxf(delta, 0.001)
 		holdable.rotation = Vector3(0, _yaw_current + held_rotation_y, holdable.rotation.z)

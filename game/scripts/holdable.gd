@@ -29,7 +29,7 @@ func _ready() -> void:
 	contact_monitor = true
 	max_contacts_reported = 6
 	var physics_mat := PhysicsMaterial.new()
-	physics_mat.roughness = 0.9
+	physics_mat.friction = 0.9
 	physics_mat.bounce = 0.05  # cozy physics: almost no bounce (H7)
 	physics_material_override = physics_mat
 	linear_damp_mode = RigidBody3D.DAMP_MODE_COMBINE
