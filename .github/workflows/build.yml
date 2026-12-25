@@ -100,10 +100,12 @@ jobs:
           $renderErrs = Get-Content $err -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SCRIPT ERROR|Parse Error|at: GDScript|Failed to load|empty image' } | Select-Object -Unique
           if ($renderErrs) { Write-Host "::error::RENDERERR $($renderErrs -join ' | ')" }
           Get-Content $out -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SCREENSHOT' } | ForEach-Object { Write-Host $_ }
-          # Emit DIAG lines as workflow annotations so they are readable from
-          # `gh run view --verbose` (job logs live on a host-blocked blob
-          # store and the committed render.log gets reset by the commit step).
-          Get-Content $out -ErrorAction SilentlyContinue | Where-Object { $_ -match '^DIAG' } | ForEach-Object { Write-Host \"::error::DIAG $_\" }
+          # Save DIAG lines to a temp file OUTSIDE the repo so they survive
+          # the commit step's git reset --hard (job logs live on a host-blocked
+          # blob store and cannot be read back directly).
+          $diagFile = "$env:RUNNER_TEMP\\render_diag.txt"
+          Get-Content $out -ErrorAction SilentlyContinue | Where-Object { $_ -match 'DIAG' } | Set-Content -Path $diagFile -Encoding utf8
+          Get-Content $diagFile -ErrorAction SilentlyContinue | ForEach-Object { Write-Host \"::error::DIAG $_\" }
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
           $shotFiles = Get-ChildItem $shots -Filter *.png -ErrorAction SilentlyContinue
           if (-not $shotFiles) { throw "Render produced no screenshot PNGs" }
@@ -125,6 +127,13 @@ jobs:
           if ($env:GITHUB_HEAD_REF) {
             git fetch origin "$env:GITHUB_HEAD_REF" 2>&1 | ForEach-Object { Write-Host "::error::COMMITFETCH $_" }
             git reset --hard "origin/$env:GITHUB_HEAD_REF" 2>&1 | ForEach-Object { Write-Host "::error::COMMITRESET $_" }
+          }
+          # Restore the render diagnostics log saved by the render step (it
+          # lives in RUNNER_TEMP, outside the repo, so it survives the reset).
+          $diagSrc = "$env:RUNNER_TEMP\\render_diag.txt"
+          if (Test-Path $diagSrc) {
+            Copy-Item $diagSrc "$shots\\render.log" -Force
+            Write-Host \"::error::COMMITSTEP restored render.log from $diagSrc\"
           }
           git add screenshots
           if (git diff --cached --quiet) {
