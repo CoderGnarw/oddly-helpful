@@ -31,6 +31,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     needs: data-checks
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -55,11 +57,19 @@ jobs:
           if (-not $godotExe) { throw "Godot executable not found after unzip" }
           "GODOT=$($godotExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: Import project
+      - name: "Import project (guard: fail on ANY import error)"
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--import') -Wait -PassThru -NoNewWindow
+          $out = "$env:RUNNER_TEMP\\import-out.txt"
+          $err = "$env:RUNNER_TEMP\\import-err.txt"
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--import') -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+          $importErrs = Get-Content $err -ErrorAction SilentlyContinue | Where-Object { $_ -match 'ERROR|Parse Error|Failed to import|SCRIPT ERROR|Could not load' } | Select-Object -Unique
+          if ($importErrs) {
+            Write-Host "::error::IMPORTERR $($importErrs -join ' | ')"
+            exit 1
+          }
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          Write-Host "IMPORT_CLEAN"
       - name: Smoke test (boot the street, then quit clean)
         shell: pwsh
         run: |
@@ -76,6 +86,38 @@ jobs:
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
           $txt = Get-Content $out -Raw -ErrorAction SilentlyContinue
           if ($txt -notmatch 'SMOKE_TEST_PASS') { throw "SMOKE_TEST_PASS marker missing from game output" }
+      - name: Render restyled sample screenshots (windowed)
+        shell: pwsh
+        run: |
+          $shots = "$env:GITHUB_WORKSPACE\\screenshots"
+          New-Item -ItemType Directory -Force -Path $shots | Out-Null
+          $out = "$env:RUNNER_TEMP\\render-out.txt"
+          $err = "$env:RUNNER_TEMP\\render-err.txt"
+          # Windowed run (NOT --headless): headless uses a dummy renderer with no
+          # framebuffer, so get_texture().get_image() is empty. The harness quits
+          # itself after capturing, so -Wait is safe.
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--path','game','--rendering-driver','opengl3','-s','res://tools/screenshot.gd','--',$shots) -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+          $renderErrs = Get-Content $err -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SCRIPT ERROR|Parse Error|at: GDScript|Failed to load|empty image' } | Select-Object -Unique
+          if ($renderErrs) { Write-Host "::error::RENDERERR $($renderErrs -join ' | ')" }
+          Get-Content $out -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SCREENSHOT' } | ForEach-Object { Write-Host $_ }
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          $shotFiles = Get-ChildItem $shots -Filter *.png -ErrorAction SilentlyContinue
+          if (-not $shotFiles) { throw "Render produced no screenshot PNGs" }
+          $shotFiles | ForEach-Object { Write-Host "RENDERED $($_.Name) $($_.Length) bytes" }
+      - name: Commit screenshots to branch
+        shell: pwsh
+        run: |
+          $shots = "$env:GITHUB_WORKSPACE\\screenshots"
+          if (-not (Test-Path "$shots\\*.png")) { Write-Host "No screenshots to commit"; exit 0 }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add screenshots
+          if (-not (git diff --cached --quiet)) {
+            git commit -m "Render Task 2 restyled sample screenshots (CI)"
+            git push
+          } else {
+            Write-Host "Screenshots unchanged, nothing to commit"
+          }
       - name: Export Windows build
         shell: pwsh
         run: |
