@@ -1,0 +1,11 @@
+{
+  "tools": [
+    {"id": "wrench", "name_key": "tool_wrench_name", "desc_key": "tool_wrench_desc", "kind": "tool", "odd": false, "good_tags": ["metal", "machine", "screw", "furniture"], "odd_tags": ["plush", "fabric", "food"]},
+    {"id": "screwdriver", "name_key": "tool_screwdriver_name", "desc_key": "tool_screwdriver_desc", "kind": "tool", "odd": false, "good_tags": ["screw", "machine", "furniture"], "odd_tags": ["plush", "fabric"]},
+    {"id": "spray", "name_key": "tool_spray_name", "desc_key": "tool_spray_desc", "kind": "tool", "odd": false, "good_tags": ["dirt", "cleaning"], "odd_tags": ["furniture", "machine"]},
+    {"id": "cloth", "name_key": "tool_cloth_name", "desc_key": "tool_cloth_desc", "kind": "tool", "odd": false, "good_tags": ["dirt", "wipe"], "odd_tags": ["machine"]},
+    {"id": "mallet", "name_key": "tool_mallet_name", "desc_key": "tool_mallet_desc", "kind": "tool", "odd": true, "good_tags": ["soft_tap"], "odd_tags": ["furniture", "machine", "wood"]},
+    {"id": "duct_tape", "name_key": "tool_duct_tape_name", "desc_key": "tool_duct_tape_desc", "kind": "tool", "odd": true, "good_tags": ["temporary"], "odd_tags": ["machine", "plush"]},
+    {"id": "mystery_wrench", "name_key": "tool_mystery_name", "desc_key": "tool_mystery_desc", "kind": "tool", "odd": true, "good_tags": ["machine", "screw"], "odd_tags": ["wood", "furniture", "plush", "fabric"]}
+  ]
+}

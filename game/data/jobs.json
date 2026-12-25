@@ -1,0 +1,54 @@
+{
+  "jobs": [
+    {
+      "id": "job1_system",
+      "title_key": "job1_title",
+      "briefing_key": "job1_briefing",
+      "objective_key": "objective_job1",
+      "base_fee": 40,
+      "client": "herbert"
+    },
+    {
+      "id": "job2_persuasion",
+      "title_key": "job2_title",
+      "briefing_key": "job2_briefing",
+      "objective_key": "objective_job2",
+      "base_fee": 50,
+      "client": "herbert"
+    },
+    {
+      "id": "job3_display",
+      "title_key": "job3_title",
+      "briefing_key": "job3_briefing",
+      "objective_key": "objective_job3",
+      "base_fee": 45,
+      "client": "herbert"
+    }
+  ],
+  "sorting_objects": [
+    {"id": "duck", "name_key": "obj_duck", "mesh_kind": "duck", "material": "plush", "size_class": "small", "mass": 0.4, "love": 10, "memory": 9, "odd": 0, "desired_zone": "love", "tags": ["plush", "soft_tap"]},
+    {"id": "teapot", "name_key": "obj_teapot", "mesh_kind": "teapot", "material": "metal", "size_class": "small", "mass": 1.2, "love": 8, "memory": 7, "odd": 0, "desired_zone": "love", "tags": ["metal", "food"]},
+    {"id": "candlestick", "name_key": "obj_candlestick", "mesh_kind": "candlestick", "material": "metal", "size_class": "small", "mass": 0.8, "love": 7, "memory": 9, "odd": 0, "desired_zone": "memory", "tags": ["metal", "machine"]},
+    {"id": "fence_photo", "name_key": "obj_fence_photo", "mesh_kind": "fence_photo", "material": "wood", "size_class": "small", "mass": 0.7, "love": 6, "memory": 10, "odd": 0, "desired_zone": "memory", "tags": ["wood", "furniture"]},
+    {"id": "racket", "name_key": "obj_racket", "mesh_kind": "racket", "material": "wood", "size_class": "small", "mass": 0.6, "love": 5, "memory": 8, "odd": 0, "desired_zone": "memory", "tags": ["wood"]},
+    {"id": "screw_jar", "name_key": "obj_screw_jar", "mesh_kind": "screw_jar", "material": "metal", "size_class": "small", "mass": 1.0, "love": 4, "memory": 4, "odd": 0, "desired_zone": "heavy", "tags": ["metal", "screw", "machine"]},
+    {"id": "toolbox", "name_key": "obj_toolbox", "mesh_kind": "toolbox", "material": "metal", "size_class": "medium", "mass": 3.0, "love": 3, "memory": 3, "odd": 0, "desired_zone": "heavy", "tags": ["metal", "machine"]},
+    {"id": "crate", "name_key": "obj_crate", "mesh_kind": "crate", "material": "wood", "size_class": "medium", "mass": 2.5, "love": 2, "memory": 2, "odd": 0, "desired_zone": "heavy", "tags": ["wood", "furniture"]},
+    {"id": "lawnmower", "name_key": "obj_lawnmower", "mesh_kind": "lawnmower", "material": "metal", "size_class": "very_heavy", "mass": 14.0, "love": 1, "memory": 1, "odd": 0, "desired_zone": "heavy", "tags": ["metal", "machine"]},
+    {"id": "hum_lamp", "name_key": "obj_hum_lamp", "mesh_kind": "hum_lamp", "material": "metal", "size_class": "medium", "mass": 1.8, "love": 4, "memory": 3, "odd": 1, "desired_zone": "odd", "tags": ["metal", "machine", "odd"]},
+    {"id": "button_box", "name_key": "obj_button_box", "mesh_kind": "button_box", "material": "wood", "size_class": "small", "mass": 0.9, "love": 6, "memory": 3, "odd": 1, "desired_zone": "odd", "tags": ["wood", "odd"]},
+    {"id": "cushion", "name_key": "obj_cushion", "mesh_kind": "cushion", "material": "fabric", "size_class": "small", "mass": 0.5, "love": 9, "memory": 5, "odd": 0, "desired_zone": "love", "tags": ["fabric", "plush"]}
+  ],
+  "display_objects": [
+    {"id": "display_spoon_large", "name_key": "obj_spoon_large", "mesh_kind": "spoon", "material": "metal", "size_rank": 3},
+    {"id": "display_spoon_med", "name_key": "obj_spoon_med", "mesh_kind": "spoon", "material": "metal", "size_rank": 2},
+    {"id": "display_spoon_small", "name_key": "obj_spoon_small", "mesh_kind": "spoon", "material": "metal", "size_rank": 1},
+    {"id": "display_cap_red", "name_key": "obj_cap_red", "mesh_kind": "bottle_cap", "material": "metal", "size_rank": 0},
+    {"id": "display_cap_blue", "name_key": "obj_cap_blue", "mesh_kind": "bottle_cap", "material": "metal", "size_rank": 0},
+    {"id": "display_glove", "name_key": "obj_glove", "mesh_kind": "glove", "material": "fabric", "size_rank": 0},
+    {"id": "display_big_button", "name_key": "obj_big_button", "mesh_kind": "big_button", "material": "wood", "size_rank": 0},
+    {"id": "display_thimble", "name_key": "obj_thimble", "mesh_kind": "thimble", "material": "metal", "size_rank": 0},
+    {"id": "display_marble", "name_key": "obj_marble", "mesh_kind": "marble", "material": "metal", "size_rank": 0},
+    {"id": "display_tiny_key", "name_key": "obj_tiny_key", "mesh_kind": "tiny_key", "material": "metal", "size_rank": 0}
+  ]
+}
