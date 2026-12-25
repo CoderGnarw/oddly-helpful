@@ -68,52 +68,46 @@ jobs:
       - name: Export Windows build
         shell: pwsh
         run: |
-          try { Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE -ErrorAction Stop; Write-Host "::error::DIAG defender exclusion added for workspace" } catch { Write-Host "::error::DIAG defender exclusion FAILED: $($_.Exception.Message)" }
+          $ErrorActionPreference = 'Continue'
+          $summary = @()
+          try { Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE -ErrorAction Stop; $summary += "exclusion=added" } catch { $summary += "exclusion=FAILED $($_.Exception.Message)" }
           New-Item -ItemType Directory -Force -Path "upload\OddlyHelpful" | Out-Null
           & $env:GODOT --headless --path game --export-release "Windows Desktop" "upload/OddlyHelpful/OddlyHelpful.exe"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path "upload\OddlyHelpful\OddlyHelpful.exe")) { throw "Export produced no exe" }
-          Get-ChildItem "upload\OddlyHelpful" -File | ForEach-Object { Write-Host "::error::DIAG exported $($_.Name) size=$($_.Length)" }
-          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\stage" | Out-Null
-          Copy-Item "upload\OddlyHelpful\*" "$env:RUNNER_TEMP\stage\" -Force
-          Compress-Archive -Path "$env:RUNNER_TEMP\stage\*" -DestinationPath "$env:RUNNER_TEMP\OddlyHelpful-windows.zip" -Force
-          Write-Host "::error::DIAG zip size=$((Get-Item "$env:RUNNER_TEMP\OddlyHelpful-windows.zip").Length)"
-          Start-Sleep -Seconds 15
-          Write-Host "::error::DIAG after15s exe=$(Test-Path 'upload\OddlyHelpful\OddlyHelpful.exe') pck=$(Test-Path 'upload\OddlyHelpful\OddlyHelpful.pck')"
-          try { foreach ($t in (Get-MpThreatDetection -ErrorAction Stop)) { Write-Host "::error::DIAG threat: $($t.Resources -join ';')" } } catch { Write-Host "::error::DIAG threat check failed: $($_.Exception.Message)" }
-
+          $summary += "godotExit=$LASTEXITCODE"
+          $summary += "exeNow=$(Test-Path 'upload\OddlyHelpful\OddlyHelpful.exe') pckNow=$(Test-Path 'upload\OddlyHelpful\OddlyHelpful.pck')"
+          $filesNow = Get-ChildItem "upload\OddlyHelpful" -File -ErrorAction SilentlyContinue
+          $summary += "filesNow=$(($filesNow | ForEach-Object { "$($_.Name):$($_.Length)" }) -join ',')"
+          New-Item -ItemType Directory -Force -Path "portable-build" | Out-Null
+          if (Test-Path "upload\OddlyHelpful\OddlyHelpful.exe") { Copy-Item "upload\OddlyHelpful\OddlyHelpful.exe" "portable-build\" -Force }
+          if (Test-Path "upload\OddlyHelpful\OddlyHelpful.pck") { Copy-Item "upload\OddlyHelpful\OddlyHelpful.pck" "portable-build\" -Force }
+          try { Compress-Archive -Path "portable-build\*" -DestinationPath "OddlyHelpful-windows.zip" -Force -ErrorAction Stop; $summary += "zip=created" } catch { $summary += "zip=FAILED $($_.Exception.Message)" }
+          $summary += "zipNow=$(Test-Path 'OddlyHelpful-windows.zip')"
+          Start-Sleep -Seconds 20
+          $summary += "after20 exe=$(Test-Path 'upload\OddlyHelpful\OddlyHelpful.exe') pck=$(Test-Path 'upload\OddlyHelpful\OddlyHelpful.pck') zip=$(Test-Path 'OddlyHelpful-windows.zip') portable=$((Get-ChildItem 'portable-build' -File -ErrorAction SilentlyContinue).Name -join ',')"
+          try { $st = Get-MpComputerStatus -ErrorAction Stop; $summary += "rtProtection=$($st.RealTimeProtectionEnabled)" } catch { $summary += "mpStatus=FAILED $($_.Exception.Message)" }
+          try { $summary += "exclusions=$((Get-MpPreference -ErrorAction Stop).ExclusionPath -join ';')" } catch { $summary += "exclusions=FAILED $($_.Exception.Message)" }
+          try { $th = @(Get-MpThreatDetection -ErrorAction Stop); $summary += "threats=$($th.Count)"; foreach ($t in $th) { $summary += "threat=$($t.Resources -join ';')" } } catch { $summary += "threats=FAILED $($_.Exception.Message)" }
+          $summary -join " || " | Out-File -FilePath "diag.txt" -Encoding utf8
+          Write-Host "::error::DIAGFINAL $($summary -join ' || ')"
+          if (-not (Test-Path "upload\OddlyHelpful\OddlyHelpful.exe")) { throw "Export produced no exe (see DIAGFINAL)" }
       - name: Diagnose export location
         shell: pwsh
         run: |
-          Write-Host "::error::DIAG cwd=$((Get-Location).Path) workspace=$env:GITHUB_WORKSPACE"
-          $top = (Get-ChildItem $env:GITHUB_WORKSPACE -Force -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ','
-          Write-Host "::error::DIAG top-level: $top"
-          $exes = Get-ChildItem $env:GITHUB_WORKSPACE -Recurse -Filter "OddlyHelpful.exe" -File -ErrorAction SilentlyContinue
-          Write-Host "::error::DIAG exes: $(($exes | ForEach-Object { $_.FullName }) -join ' | ')"
-          $pcks = Get-ChildItem $env:GITHUB_WORKSPACE -Recurse -Filter "OddlyHelpful.pck" -File -ErrorAction SilentlyContinue
-          Write-Host "::error::DIAG pcks: $(($pcks | ForEach-Object { $_.FullName }) -join ' | ')"
-          $up = Get-ChildItem "$env:GITHUB_WORKSPACE\upload" -Recurse -File -ErrorAction SilentlyContinue
-          Write-Host "::error::DIAG upload contents: $(($up | ForEach-Object { "$($_.FullName) ($($_.Length))" }) -join ' | ')"
-          Write-Host "::error::DIAG temp zip exists=$(Test-Path "$env:RUNNER_TEMP\OddlyHelpful-windows.zip")"
-          try { foreach ($t in (Get-MpThreatDetection -ErrorAction Stop)) { Write-Host "::error::DIAG threat: $($t.Resources -join ';')" } } catch { Write-Host "::error::DIAG threat check failed: $($_.Exception.Message)" }
-
+          Write-Host "::error::DIAG2 start"
+          if (Test-Path "diag.txt") { Write-Host "::error::DIAG2 diagfile: $((Get-Content 'diag.txt' -Raw) -replace '[\r\n]+',' ')" }
+          Write-Host "::error::DIAG2 upload=$((Get-ChildItem "$env:GITHUB_WORKSPACE\upload" -Recurse -File -ErrorAction SilentlyContinue).Name -join ',') portable=$((Get-ChildItem "$env:GITHUB_WORKSPACE\portable-build" -File -ErrorAction SilentlyContinue).Name -join ',') zip=$(Test-Path "$env:GITHUB_WORKSPACE\OddlyHelpful-windows.zip")"
+          Write-Host "::error::DIAG2 end"
       - name: Collect portable build
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\portable-build" | Out-Null
-          $zip = "$env:RUNNER_TEMP\OddlyHelpful-windows.zip"
-          if (Test-Path $zip) { Copy-Item $zip "$env:GITHUB_WORKSPACE\portable-build\" -Force }
-          $found = Get-ChildItem $env:GITHUB_WORKSPACE -Recurse -Filter "OddlyHelpful.exe" -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -notmatch '\\.git\\' } | Select-Object -First 1
-          if ($found) {
-            Copy-Item $found.FullName "$env:GITHUB_WORKSPACE\portable-build\" -Force
-            $pck = Join-Path $found.DirectoryName "OddlyHelpful.pck"
-            if (Test-Path $pck) { Copy-Item $pck "$env:GITHUB_WORKSPACE\portable-build\" -Force }
-          }
-          $collected = Get-ChildItem "$env:GITHUB_WORKSPACE\portable-build" -File
-          $collected | ForEach-Object { Write-Host "::error::DIAG collected $($_.Name) size=$($_.Length)" }
+          $zip = "$env:GITHUB_WORKSPACE\OddlyHelpful-windows.zip"
+          $zip2 = "$env:RUNNER_TEMP\OddlyHelpful-windows.zip"
+          if ((Test-Path $zip) -and -not (Test-Path "$env:GITHUB_WORKSPACE\portable-build\OddlyHelpful-windows.zip")) { Copy-Item $zip "$env:GITHUB_WORKSPACE\portable-build\" -Force }
+          if (Test-Path $zip2) { Copy-Item $zip2 "$env:GITHUB_WORKSPACE\portable-build\" -Force }
+          $collected = Get-ChildItem "$env:GITHUB_WORKSPACE\portable-build" -File -ErrorAction SilentlyContinue
+          Write-Host "::error::DIAG2 collected=$(($collected | ForEach-Object { "$($_.Name):$($_.Length)" }) -join ',')"
           if (-not $collected) { throw "portable-build ended up empty" }
-
       - name: Upload portable build artifact
         uses: actions/upload-artifact@v7
         with:
