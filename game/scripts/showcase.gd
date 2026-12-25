@@ -141,9 +141,8 @@ func _make_sky_dome_material() -> ShaderMaterial:
 	mat.set_shader_parameter("horizon_color", PALETTE.honey_light)
 	mat.set_shader_parameter("side_color", PALETTE.warm_wood)
 	mat.set_shader_parameter("dome_height", 100.0)
-	mat.cull_mode = BaseMaterial3D.CULL_MODE_DISABLED
+	mat.cull_mode = 0  # CULL_MODE_DISABLED: render the dome from both sides.
 	return mat
-	add_child(lamp)
 
 
 func _build_ground() -> void:
