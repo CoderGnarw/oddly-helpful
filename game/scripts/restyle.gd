@@ -70,7 +70,8 @@ static func restyle_mesh(mesh: MeshInstance3D, palette: Palette, role_name: Stri
 	if chosen != null:
 		# Textured (or at least a real StandardMaterial3D) surface found:
 		# clone it, tint the albedo toward the palette role, keep the
-		# texture, and apply as material_override.
+		# texture, and apply as material_override. Enable vertex_color_use
+		# so the tinted vertex colors (below) render alongside the texture.
 		var tinted := chosen.duplicate() as StandardMaterial3D
 		var albedo := tinted.albedo_color
 		if albedo.is_equal_approx(Color.WHITE):
@@ -81,6 +82,7 @@ static func restyle_mesh(mesh: MeshInstance3D, palette: Palette, role_name: Stri
 			# Gentle tint: keeps original color character, shifts toward
 			# the warm pastel palette. The albedo_texture is preserved.
 			tinted.albedo_color = albedo.lerp(target, 0.3)
+		tinted.vertex_color_use = true
 		mesh.material_override = tinted
 	else:
 		# No StandardMaterial3D surface found: apply the flat role material.
@@ -91,17 +93,28 @@ static func restyle_mesh(mesh: MeshInstance3D, palette: Palette, role_name: Stri
 	# Tint vertex colors so the palette shift renders even when the
 	# Compatibility renderer drops material_override in a windowed capture.
 	# Vertex colors are geometry data, so they always render; textures live
-	# in albedo_texture and are unaffected by this pass.
+	# in albedo_texture and are unaffected by this pass. Godot 4.4 has no
+	# surface_update_arrays, so we rebuild the ArrayMesh with tinted colors
+	# and swap it in, preserving each surface's material and primitive type.
 	if mesh.mesh is ArrayMesh:
 		var am: ArrayMesh = mesh.mesh as ArrayMesh
-		for i in am.get_surface_count():
-			var arr: Dictionary = am.surface_get_arrays(i)
-			if arr.has("color"):
-				var cols = arr["color"]
-				for j in cols.size():
-					cols[j] = cols[j].lerp(target, 0.3)
-				arr["color"] = cols
-				am.surface_update_arrays(i, arr)
+		if am.get_surface_count() > 0:
+			var new_mesh := ArrayMesh.new()
+			var surf_count := am.get_surface_count()
+			for i in surf_count:
+				var arr: Array = am.surface_get_arrays(i)
+				if arr.size() > Mesh.ARRAY_COLOR:
+					var cols = arr[Mesh.ARRAY_COLOR]
+					if cols != null and cols.size() > 0:
+						for j in cols.size():
+							cols[j] = cols[j].lerp(target, 0.3)
+						arr[Mesh.ARRAY_COLOR] = cols
+				var prim := am.surface_get_primitive_type(i)
+				new_mesh.add_surface_from_arrays(prim, arr)
+				var mat = am.surface_get_material(i)
+				if mat != null:
+					new_mesh.surface_set_material(i, mat)
+			mesh.mesh = new_mesh
 
 ## Collect every MeshInstance3D under a node, recursively.
 static func _meshes_under(node: Node) -> Array:
