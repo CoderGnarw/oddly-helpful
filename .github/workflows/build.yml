@@ -75,10 +75,24 @@ jobs:
           $produced | ForEach-Object { Write-Host "exported: $($_.FullName)" }
           if (-not (Test-Path "upload\OddlyHelpful\OddlyHelpful.exe")) { throw "Export produced no exe" }
 
+      - name: Collect portable build
+        shell: pwsh
+        run: |
+          $found = Get-ChildItem $env:GITHUB_WORKSPACE -Recurse -Filter "OddlyHelpful.exe" -File |
+            Where-Object { $_.FullName -notmatch '\\.git\\' } | Select-Object -First 1
+          if (-not $found) { throw "OddlyHelpful.exe not found under workspace" }
+          Write-Host "found exe at $($found.FullName)"
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\portable-build" | Out-Null
+          Copy-Item $found.FullName "$env:GITHUB_WORKSPACE\portable-build\" -Force
+          $pck = Join-Path $found.DirectoryName "OddlyHelpful.pck"
+          if (Test-Path $pck) { Copy-Item $pck "$env:GITHUB_WORKSPACE\portable-build\" -Force }
+          $collected = Get-ChildItem "$env:GITHUB_WORKSPACE\portable-build" -File
+          if (-not $collected) { throw "portable-build ended up empty" }
+
       - name: Upload portable build artifact
         uses: actions/upload-artifact@v7
         with:
           name: OddlyHelpful-windows-portable
-          path: ${{ github.workspace }}/upload/OddlyHelpful
+          path: ${{ github.workspace }}/portable-build
           include-hidden-files: true
           if-no-files-found: error
