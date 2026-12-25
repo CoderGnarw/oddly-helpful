@@ -1,5 +1,5 @@
-DIAG node=1 type=MeshInstance3D pos=(0.0, 0.0, 0.0) aabb=[P: (-60.0, 0.0, -60.0), S: (120.0, 0.0, 120.0)]
-DIAG children=16 mesh_instances=1
+DIAG total_mesh_instances=18
+DIAG scene_bounds min=(-60.0, -60.0, -4.369824) max=(60.0, 60.0, 3.0)
 DIAG pose=house cam_pos=(-28.0, 5.0, 12.0) look=(-20.0, 3.0, 0.0)
 DIAG pose=street cam_pos=(-14.0, 4.5, 10.0) look=(-8.0, 2.0, 0.0)
 DIAG pose=workshop cam_pos=(-2.0, 5.0, 9.0) look=(5.0, 1.5, -1.0)
