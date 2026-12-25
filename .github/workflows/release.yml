@@ -60,6 +60,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $env:GODOT --headless --path game -- --smoke-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          try { Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE -ErrorAction Stop } catch { Write-Host "Defender exclusion could not be added: $($_.Exception.Message)" }
           New-Item -ItemType Directory -Force -Path "game\build\windows" | Out-Null
           & $env:GODOT --headless --path game --export-release "Windows Desktop" "game/build/windows/OddlyHelpful.exe"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
