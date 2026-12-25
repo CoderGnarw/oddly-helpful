@@ -2155,16 +2155,3 @@ func _open_parcel() -> void:
 	GameState.save_game("autosave")
 	_note_progress()
 	_refresh_reputation_sign()
-
-
-
-
-cked_msg", {"name": Strings.t(str(last_item.get("name_key", "")))}), 2.9)
-	_capture_world_state()
-	GameState.save_game("autosave")
-	_note_progress()
-	_refresh_reputation_sign()
-
-
-
-
