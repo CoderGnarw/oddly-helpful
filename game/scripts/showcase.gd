@@ -47,13 +47,16 @@ func _ready() -> void:
 ## Task 4 recipe applied to the sample so the render reads warm, not sterile.
 func _build_environment() -> void:
 	var env := Environment.new()
-	var sky := ProceduralSkyMaterial.new()
-	sky.sky_top_color = PALETTE.soft_sky
-	sky.sky_horizon_color = PALETTE.honey_light
-	sky.ground_horizon_color = PALETTE.warm_wood
-	sky.ground_bottom_color = PALETTE.ink_brown
-	sky.sun_angle_max = 1.05
-	env.background = sky
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = PALETTE.soft_sky
+	sky_mat.sky_horizon_color = PALETTE.honey_light
+	sky_mat.ground_horizon_color = PALETTE.warm_wood
+	sky_mat.ground_bottom_color = PALETTE.ink_brown
+	sky_mat.sun_angle_max = 1.05
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.75
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC

@@ -113,6 +113,15 @@ jobs:
           $pngs | ForEach-Object { Write-Host "::error::COMMITSTEP found $($_.Name) $($_.Length) bytes" }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # On pull_request events actions/checkout is a detached HEAD at the
+          # merge commit, and the branch may have advanced since, so pushing
+          # that HEAD is a non-fast-forward. Move the working tree to the
+          # actual branch tip (untracked screenshots survive reset --hard),
+          # then commit on top and push a clean fast-forward.
+          if ($env:GITHUB_HEAD_REF) {
+            git fetch origin "$env:GITHUB_HEAD_REF" 2>&1 | ForEach-Object { Write-Host "::error::COMMITFETCH $_" }
+            git reset --hard "origin/$env:GITHUB_HEAD_REF" 2>&1 | ForEach-Object { Write-Host "::error::COMMITRESET $_" }
+          }
           git add screenshots
           if (git diff --cached --quiet) {
             Write-Host "::error::COMMITSTEP nothing staged, screenshots unchanged"
@@ -120,7 +129,7 @@ jobs:
           }
           git commit -m "Render Task 2 restyled sample screenshots (CI)"
           if ($env:GITHUB_HEAD_REF) {
-            git push origin "HEAD:refs/heads/$env:GITHUB_HEAD_REF" 2>&1 | ForEach-Object { Write-Host "::error::COMMITPUSH $_" }
+            git push origin "$env:GITHUB_HEAD_REF" 2>&1 | ForEach-Object { Write-Host "::error::COMMITPUSH $_" }
           } else {
             git push 2>&1 | ForEach-Object { Write-Host "::error::COMMITPUSH $_" }
           }
