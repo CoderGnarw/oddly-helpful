@@ -55,7 +55,7 @@ func _diag_build() -> void:
 			meshes += 1
 		total += 1
 		i += 1
-		var aabb := child.get_aabb()
+		var aabb: AABB = child.get_aabb()
 		print("DIAG node=%d type=%s pos=%s aabb_min=%s aabb_max=%s" % [
 			i, child.get_class(), str(child.global_position),
 			str(aabb.min), str(aabb.max)
