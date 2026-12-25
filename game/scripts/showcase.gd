@@ -100,17 +100,6 @@ func _build_environment() -> void:
 	world_env.environment = env
 	add_child(world_env)
 
-	# Sky dome: a large flattened sphere with a vertical gradient from soft
-	# sky at the top to honey at the horizon. Rendered as geometry so it
-	# always shows in every renderer.
-	var dome := MeshInstance3D.new()
-	var sphere := SphereMesh.new(100.0, 200.0, 24, 16)
-	dome.mesh = sphere
-	dome.position = Vector3(0.0, 50.0, 0.0)
-	dome.scale = Vector3(1.0, 0.5, 1.0)
-	dome.material_override = _make_sky_dome_material()
-	add_child(dome)
-
 	# Warm late-afternoon sun: honey tint, low angle for long soft shadows.
 	var sun := DirectionalLight3D.new()
 	sun.light_color = PALETTE.honey_light
@@ -127,18 +116,6 @@ func _build_environment() -> void:
 	lamp.omni_range = 8.0
 	lamp.omni_attenuation = 1.0
 	add_child(lamp)
-
-## Build a sky-dome gradient material: soft sky at the top fading to honey
-## at the horizon. Uses a shader material so the gradient follows view angle.
-func _make_sky_dome_material() -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://scripts/sky_dome_shader.gdsh") as Shader
-	mat.set_shader_parameter("top_color", PALETTE.soft_sky)
-	mat.set_shader_parameter("horizon_color", PALETTE.honey_light)
-	mat.set_shader_parameter("side_color", PALETTE.warm_wood)
-	mat.set_shader_parameter("dome_height", 100.0)
-	mat.cull_mode = 0  # CULL_MODE_DISABLED: render the dome from both sides.
-	return mat
 
 
 func _build_ground() -> void:
