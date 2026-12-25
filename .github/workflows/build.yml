@@ -78,11 +78,16 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path "upload\OddlyHelpful" | Out-Null
           Copy-Item "game\build\windows\*" "upload\OddlyHelpful\" -Recurse -Force
-          Get-ChildItem "upload\OddlyHelpful"
+          $staged = Get-ChildItem "upload\OddlyHelpful" -Recurse -File
+          $staged | ForEach-Object { Write-Host "staged: $($_.FullName)" }
+          if (-not $staged) { throw "No files were staged for upload" }
 
       - name: Upload portable build artifact
         uses: actions/upload-artifact@v4
         with:
           name: OddlyHelpful-windows-portable
-          path: upload/
+          path: |
+            upload/**
+            upload/OddlyHelpful/OddlyHelpful.exe
+          include-hidden-files: true
           if-no-files-found: error
