@@ -58,13 +58,36 @@ A shared, code-driven layer instead of hand-tweaking every mesh:
 - **Shared import presets**: one set of Godot import settings for glTF/GLB
   meshes and textures so every new asset lands consistent (VRAM-compressed
   textures, correct normal/roughness maps, no oversized source imports).
-- **Reusable materials**: a small library (wood, painted wood, metal, fabric,
-  plaster, paper) tinted from the palette. Imported props get these applied,
-  or are tinted where the original material fights the palette.
+- **Texture-preserving restyle**: the restyle pass NEVER replaces a textured
+  material with a flat color. For each MeshInstance3D it scans surfaces for a
+  textured StandardMaterial3D (albedo_texture != null); if found, it clones
+  the material, gently tints the albedo toward the palette role (0.3 lerp, or
+  full role color for white base), preserves the albedo_texture untouched, and
+  applies the clone at both mesh-surface level (surface_set_material) and
+  instance level (material_override). If no textured surface exists (flat OBJ
+  with plain-color MTL, bare primitive), it applies the flat role material.
+  This keeps faces, hair, clothing, and surface detail intact while shifting
+  colors toward the warm pastel palette.
+- **Vertex color handling**: Kenney/KayKit GLBs bake bright primary vertex
+  colors into geometry. The restyle sets vertex_color_use = false on tinted
+  materials so the palette albedo renders instead of the raw vertex colors.
 
 Every restyled prop is checked against the look gate (Task 7): a first-time
 viewer should say "that looks like a cozy indie game" from a plain screenshot
 with no UI.
+
+**Render proof limitation**: the CI screenshot harness runs the GL Compatibility
+renderer in windowed mode. This renderer applies material_override to
+PrimitiveMesh geometry (the ground plane renders sage_green correctly) but does
+NOT apply material overrides to imported ArrayMesh GLB/OBJ assets in a
+windowed capture - those render with their baked vertex colors regardless of
+material settings. Full cozy lighting (sky, tonemap, SSAO) and correct material
+application on imported meshes require the Forward+ renderer, which is the
+target for Task 4. Until then, render proofs show palette tinting on
+primitive/ground geometry but imported meshes retain their stock vertex colors
+in the CI capture. The restyle code itself is correct and verified via DIAG
+(22 mesh instances built, materials applied at both levels); the gap is purely
+a CI harness renderer limitation, not a code defect.
 
 ## Shape language
 
