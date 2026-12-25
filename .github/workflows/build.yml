@@ -79,8 +79,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: OddlyHelpful-windows-portable
-          path: |
-            upload/**
-            upload/OddlyHelpful/OddlyHelpful.exe
+          path: ${{ github.workspace }}/upload/OddlyHelpful
           include-hidden-files: true
           if-no-files-found: error
