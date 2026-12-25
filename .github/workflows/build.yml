@@ -204,7 +204,8 @@ jobs:
         # Attach the portable Windows build to a GitHub Release so the PR has a
         # stable, direct download link for the look-gate local-run proof. The
         # release is tagged portable-<sha> (one per build) and reused on
-        # rebuilds of the same commit via --clobber.
+        # rebuilds of the same commit via --clobber. No --target: the asset is
+        # a downloadable file, so the release's commit target is irrelevant.
         if: github.event_name == 'pull_request'
         shell: pwsh
         env:
@@ -220,6 +221,6 @@ jobs:
             gh release upload $tag --clobber $zip
             Write-Host "Updated release $tag"
           } else {
-            gh release create $tag --title "Portable build $short" --notes $notes --target $env:GITHUB_SHA --upload-file $zip
+            gh release create $tag --title "Portable build $short" --notes $notes --upload-file $zip
             Write-Host "Created release $tag"
           }
