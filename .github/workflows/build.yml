@@ -75,6 +75,17 @@ jobs:
           $produced | ForEach-Object { Write-Host "exported: $($_.FullName)" }
           if (-not (Test-Path "upload\OddlyHelpful\OddlyHelpful.exe")) { throw "Export produced no exe" }
 
+      - name: Diagnose export location
+        shell: pwsh
+        run: |
+          Write-Host "::error::DIAG cwd=$((Get-Location).Path) workspace=$env:GITHUB_WORKSPACE"
+          $top = (Get-ChildItem $env:GITHUB_WORKSPACE -Force -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ','
+          Write-Host "::error::DIAG top-level: $top"
+          $exes = Get-ChildItem $env:GITHUB_WORKSPACE -Recurse -Filter "OddlyHelpful.exe" -File -ErrorAction SilentlyContinue
+          Write-Host "::error::DIAG exes: $(($exes | ForEach-Object { $_.FullName }) -join ' | ')"
+          $pcks = Get-ChildItem $env:GITHUB_WORKSPACE -Recurse -Filter "OddlyHelpful.pck" -File -ErrorAction SilentlyContinue
+          Write-Host "::error::DIAG pcks: $(($pcks | ForEach-Object { $_.FullName }) -join ' | ')"
+
       - name: Collect portable build
         shell: pwsh
         run: |
