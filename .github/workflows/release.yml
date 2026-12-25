@@ -1,0 +1,109 @@
+name: Release
+
+# Push a tag like v0.1.0 or v0.1.0-pre.1 and this workflow builds the game,
+# wraps it in the Inno Setup installer, checksums it, and publishes a
+# GitHub Release with friendly notes from CHANGELOG.md.
+# Versions with -pre, -beta or -alpha in the tag become pre-releases.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.4-stable"
+
+jobs:
+  windows-installer:
+    name: Build installer and publish release
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Repository checks
+        run: python -m unittest discover tests -v
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\godot" | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/$env:GODOT_VERSION/Godot_v$($env:GODOT_VERSION)_win64.exe.zip" -OutFile "$env:RUNNER_TEMP\godot\godot.zip"
+          Expand-Archive "$env:RUNNER_TEMP\godot\godot.zip" -DestinationPath "$env:RUNNER_TEMP\godot" -Force
+          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/$env:GODOT_VERSION/Godot_v$($env:GODOT_VERSION)_export_templates.tpz" -OutFile "$env:RUNNER_TEMP\godot\templates.tpz"
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\godot\templates" | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\godot\templates.tpz" "$env:RUNNER_TEMP\godot\templates.zip" -Force
+          Expand-Archive "$env:RUNNER_TEMP\godot\templates.zip" -DestinationPath "$env:RUNNER_TEMP\godot\templates" -Force
+          $tplDir = Join-Path $env:APPDATA "Godot\export_templates\4.4.stable"
+          New-Item -ItemType Directory -Force -Path $tplDir | Out-Null
+          $found = Get-ChildItem "$env:RUNNER_TEMP\godot\templates" -Recurse -Filter "windows_release_x86_64.exe" | Select-Object -First 1
+          if (-not $found) { throw "Export template not found after unzip" }
+          Copy-Item "$($found.DirectoryName)\*" $tplDir -Recurse -Force
+          $godotExe = Get-ChildItem "$env:RUNNER_TEMP\godot" -Filter "*_win64_console.exe" | Select-Object -First 1
+          if (-not $godotExe) { $godotExe = Get-ChildItem "$env:RUNNER_TEMP\godot" -Filter "*_win64.exe" | Select-Object -First 1 }
+          if (-not $godotExe) { throw "Godot executable not found after unzip" }
+          "GODOT=$($godotExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Stamp version from tag
+        shell: pwsh
+        run: python scripts/stamp_version.py "$($env:GITHUB_REF_NAME.TrimStart('v'))"
+
+      - name: Import, smoke test and export game
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--import') -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--','--smoke-test') -PassThru -NoNewWindow
+          if (-not $p.WaitForExit(120000)) { try { $p.Kill() } catch {}; exit 124 }
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          New-Item -ItemType Directory -Force -Path "game\build\windows" | Out-Null
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--export-release','WindowsDesktop',"$PWD\game\build\windows\OddlyHelpful.exe") -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          if (-not (Test-Path "game\build\windows\OddlyHelpful.exe")) { throw "Export produced no exe" }
+      - name: Build installer with Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          $numeric = [regex]::Match($version, '^\d+\.\d+\.\d+').Value
+          if (-not $numeric) { $numeric = "0.1.0.0" }
+          if (($numeric.Split('.').Count) -eq 3) { $numeric = "$numeric.0" }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
+            "/DAppVersion=$version" `
+            "/DAppVersionNumeric=$numeric" `
+            "/DAppSource=$PWD\game\build\windows" `
+            "installer\oddly-helpful.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem installer\output
+
+      - name: Portable zip and checksums
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          Compress-Archive -Path "game\build\windows\*" -DestinationPath "installer\output\OddlyHelpful-v$version-portable.zip" -Force
+          $file = "installer\output\OddlyHelpful-Setup-v$version.exe"
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          "$hash  OddlyHelpful-Setup-v$version.exe" | Set-Content "installer\output\checksums.txt" -Encoding ascii
+          Get-Content "installer\output\checksums.txt"
+
+      - name: Release notes from CHANGELOG
+        shell: pwsh
+        run: python scripts/make_release_notes.py "$($env:GITHUB_REF_NAME.TrimStart('v'))" release-notes.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Oddly Helpful v${{ github.ref_name }}"
+          prerelease: ${{ contains(github.ref_name, '-pre') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-alpha') }}
+          body_path: release-notes.md
+          files: |
+            installer/output/OddlyHelpful-Setup-*.exe
+            installer/output/checksums.txt
+            installer/output/OddlyHelpful-*-portable.zip

@@ -1,0 +1,23 @@
+{
+  "currency_name_key": "currency_name",
+  "starting_buttons": 25,
+  "discovery_bonus": 15,
+  "small_bonus": 5,
+  "star_tip": [0, 5, 15, 30],
+  "reputation_levels": [
+    {"name_key": "rep_0", "xp": 0},
+    {"name_key": "rep_1", "xp": 30},
+    {"name_key": "rep_2", "xp": 70},
+    {"name_key": "rep_3", "xp": 120},
+    {"name_key": "rep_4", "xp": 180}
+  ],
+  "catalog": [
+    {"id": "mallet", "name_key": "tool_mallet_name", "price": 20, "kind": "tool", "tool_id": "mallet"},
+    {"id": "duct_tape", "name_key": "tool_duct_tape_name", "price": 30, "kind": "tool", "tool_id": "duct_tape"},
+    {"id": "mystery_wrench", "name_key": "tool_mystery_name", "price": 45, "kind": "tool", "tool_id": "mystery_wrench"},
+    {"id": "poster", "name_key": "catalog_poster", "price": 15, "kind": "cosmetic"},
+    {"id": "plant", "name_key": "catalog_plant", "price": 12, "kind": "cosmetic"},
+    {"id": "rug", "name_key": "catalog_rug", "price": 18, "kind": "cosmetic"},
+    {"id": "kettle", "name_key": "catalog_kettle", "price": 25, "kind": "cosmetic"}
+  ]
+}

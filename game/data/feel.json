@@ -1,0 +1,17 @@
+{
+  "walk_speed": 4.2,
+  "sprint_speed": 6.8,
+  "crouch_speed": 2.3,
+  "hop_velocity": 3.0,
+  "gravity": 18.0,
+  "hold_distance": 1.25,
+  "wobble_stiffness": 14.0,
+  "wobble_damping": 6.0,
+  "backpack_capacity": 8,
+  "heavy_speed_multiplier": 0.55,
+  "drag_distance": 2.3,
+  "toss_power": 4.6,
+  "rotate_step_degrees": 45,
+  "reach": 3.4,
+  "mouse_sensitivity": 0.0022
+}
