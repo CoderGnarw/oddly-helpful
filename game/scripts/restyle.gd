@@ -4,22 +4,23 @@ extends RefCounted
 ## the warm pastel palette so stock asset colors stop fighting the look.
 ##
 ## PRINCIPLE: textures survive, colors shift. The restyle NEVER replaces a
-## textured material with a flat color. For each MeshInstance3D surface:
-##   - If the surface carries a textured material (Kenney GLB, KayKit GLB
-##     with body/hair/clothes surfaces), clone the existing StandardMaterial3D
-##     and gently tint its albedo toward the palette role. The albedo_texture
-##     is preserved untouched, so faces, hair, clothing detail, and surface
-##     detail all survive.
-##   - If the surface is flat/untextured (Quaternius OBJ with plain-color
-##     MTL), the same gentle tint is applied to its albedo.
-##   - If the mesh has no StandardMaterial3D surfaces at all, a flat role
-##     material is applied as a fallback via material_override.
+## textured material with a flat color. For each MeshInstance3D:
+##   - If the mesh carries a textured material (Kenney GLB, KayKit GLB),
+##     clone the existing StandardMaterial3D, gently tint its albedo toward
+##     the palette role, and set it as the instance material_override. The
+##     albedo_texture is preserved untouched, so faces, hair, clothing
+##     detail, and surface detail all survive.
+##   - If the mesh is flat/untextured (Quaternius OBJ with plain-color MTL),
+##     apply a full role material from the MaterialLibrary.
 ##
-## Materials are set on the Mesh resource itself (surface_set_material), not
-## as instance-level overrides, because the Compatibility renderer honors
-## mesh-level surface materials but drops instance surface-override materials
-## in a windowed capture. This keeps textures and per-surface materials
-## intact while ensuring the tint actually renders.
+## Materials are applied via MeshInstance3D.material_override because the
+## Compatibility renderer (the project's shipping renderer) honors
+## material_override in a windowed capture but drops both per-surface
+## surface_set_material and instance-level set_surface_override_material.
+## On the Mobility/Forward renderers (Task 4) per-surface materials will be
+## revisited so multi-material meshes (KayKit body/hair/clothes) keep each
+## surface distinct; on Compatibility the first textured surface's material
+## is used for the whole mesh, which still preserves the texture and tint.
 ##
 ## The tint is intentionally gentle (0.3 toward the role) so a textured
 ## asset keeps its character while still reading toward the warm pastel
@@ -37,48 +38,55 @@ static func restyle_tree(root: Node, palette: Palette, default_role: String = "w
 
 ## Restyle a single MeshInstance3D.
 ##
-## For each surface of the mesh: if it is a StandardMaterial3D, clone it,
-## tint its albedo toward the palette role (keeping any albedo_texture), and
-## set it back on the mesh via surface_set_material so the renderer applies
-## it. Only when the mesh has no StandardMaterial3D surfaces at all does a
-## single flat role material get applied as a material_override fallback.
+## Inspect each surface for a textured StandardMaterial3D. If found, clone
+## it, tint its albedo toward the palette role (keeping the albedo_texture),
+## and set the clone as the instance material_override. If no textured
+## surface exists, apply the flat role material directly.
 static func restyle_mesh(mesh: MeshInstance3D, palette: Palette, role_name: String) -> void:
 	if mesh.mesh == null:
 		return
 	var target: Color = palette.role(role_name)
 
-	# Mesh-level surface materials (surface_set_material) are honored by the
-	# Compatibility renderer, unlike instance-level surface overrides. For
-	# ArrayMesh (GLB/OBJ) we tint each surface's own material in place.
+	# Scan surfaces for a textured StandardMaterial3D to preserve. Prefer a
+	# surface that actually has an albedo_texture; fall back to the first
+	# StandardMaterial3D surface; fall back to the flat role material.
+	var chosen: StandardMaterial3D = null
 	if mesh.mesh is ArrayMesh:
 		var array_mesh: ArrayMesh = mesh.mesh as ArrayMesh
 		var surface_count := array_mesh.get_surface_count()
-		var applied_any := false
+		var first_std: StandardMaterial3D = null
 		for i in surface_count:
 			var existing: Material = array_mesh.surface_get_material(i)
 			if existing is StandardMaterial3D:
 				var std := existing as StandardMaterial3D
-				var tinted := std.duplicate() as StandardMaterial3D
-				var albedo := tinted.albedo_color
-				if albedo.is_equal_approx(Color.WHITE):
-					# White base reads as the role color while the texture
-					# detail on top still shows through.
-					tinted.albedo_color = target
-				else:
-					# Gentle tint: keeps original color character, shifts
-					# toward the warm pastel palette. The albedo_texture
-					# is preserved untouched.
-					tinted.albedo_color = albedo.lerp(target, 0.3)
-				array_mesh.surface_set_material(i, tinted)
-				applied_any = true
-		if applied_any:
-			return
+				if std.albedo_texture != null:
+					chosen = std
+					break
+				if first_std == null:
+					first_std = std
+			if chosen == null and first_std != null:
+				chosen = first_std
 
-	# Non-ArrayMesh (PrimitiveMesh such as PlaneMesh) or a mesh with no
-	# StandardMaterial3D surfaces: apply a single flat role material. This
-	# only triggers when nothing textured was found, so textured meshes are
-	# never collapsed to one flat color.
-	mesh.material_override = MaterialLibrary.by_role(palette, role_name)
+	if chosen != null:
+		# Textured (or at least a real StandardMaterial3D) surface found:
+		# clone it, tint the albedo toward the palette role, keep the
+		# texture, and apply as material_override.
+		var tinted := chosen.duplicate() as StandardMaterial3D
+		var albedo := tinted.albedo_color
+		if albedo.is_equal_approx(Color.WHITE):
+			# White base reads as the role color while the texture detail
+			# on top still shows through.
+			tinted.albedo_color = target
+		else:
+			# Gentle tint: keeps original color character, shifts toward
+			# the warm pastel palette. The albedo_texture is preserved.
+			tinted.albedo_color = albedo.lerp(target, 0.3)
+		mesh.material_override = tinted
+	else:
+		# No StandardMaterial3D surface found: apply the flat role material.
+		# This is the correct path for untextured OBJs with plain-color MTLs
+		# and for bare primitives.
+		mesh.material_override = MaterialLibrary.by_role(palette, role_name)
 
 ## Collect every MeshInstance3D under a node, recursively.
 static func _meshes_under(node: Node) -> Array:
