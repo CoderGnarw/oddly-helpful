@@ -8,7 +8,10 @@ across the street, it is too complicated.
 ## Color palette (locked)
 
 Warm pastels. Cream, terracotta, sage, honey light. These swatches are the
-contract; new colors must argue their way in here first.
+contract; new colors must argue their way in here first. The palette is the
+single source of truth for the restyle system (Task 2): every imported asset
+gets tinted toward these swatches via material overrides, recoloring or
+texture tinting. Stock asset colors are a starting point, never the result.
 
 | Name | Hex | Used for |
 |---|---|---|
@@ -22,6 +25,21 @@ contract; new colors must argue their way in here first.
 | Dusty rose | `#E8B4B8` | Curtains, cushions |
 | Ink brown | `#5D4037` | Outlines in text only, never harsh black fills |
 
+Material-role tints (map each imported prop to a palette role so the restyle
+layer can tint it consistently). A prop's role is decided by what it *is*,
+not by its stock color:
+
+| Material role | Base swatch | Tint guidance |
+|---|---|---|
+| Wood | Warm wood `#C89B6D` | Keep wood grain, warm the base toward `#C89B6D` |
+| Painted wood | Cream paper `#FFF3E0` | Base toward cream, keep a warm white |
+| Metal | Ink brown `#5D4037` | Low saturation, slightly warm dark; metal only on real metal |
+| Fabric | Dusty rose `#E8B4B8` / Sage `#9DBE9C` | Soften, desaturate toward pastel |
+| Plaster / wall | Cream paper `#FFF3E0` | Warm neutral, never stark white or gray |
+| Paper / card | Cream paper `#FFF3E0` | Slight warm tint, keep readable |
+| Foliage | Sage green `#9DBE9C` | Greens toward sage, never neon |
+| Soil / earth | Warm wood `#C89B6D` | Browns toward warm wood, desaturate |
+
 Rules:
 
 - Saturation stays low. Cozy is a dimmer, not a spotlight.
@@ -29,6 +47,24 @@ Rules:
 - UI paper is cream with ink-brown text. No dashboard blues, no glassmorphism.
 - Color never carries gameplay alone (C5). Validity, sorting and repair
   states always pair color with an icon, label or shape.
+
+## Restyle system (Task 2)
+
+A shared, code-driven layer instead of hand-tweaking every mesh:
+
+- **Palette resource/table**: the swatches and material roles above, loaded
+  once and shared by every scene builder. New assets read their role from the
+  table, not from a per-asset hardcoded color.
+- **Shared import presets**: one set of Godot import settings for glTF/GLB
+  meshes and textures so every new asset lands consistent (VRAM-compressed
+  textures, correct normal/roughness maps, no oversized source imports).
+- **Reusable materials**: a small library (wood, painted wood, metal, fabric,
+  plaster, paper) tinted from the palette. Imported props get these applied,
+  or are tinted where the original material fights the palette.
+
+Every restyled prop is checked against the look gate (Task 7): a first-time
+viewer should say "that looks like a cozy indie game" from a plain screenshot
+with no UI.
 
 ## Shape language
 
