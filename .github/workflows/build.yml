@@ -108,23 +108,24 @@ jobs:
         shell: pwsh
         run: |
           $shots = "$env:GITHUB_WORKSPACE\\screenshots"
-          if (-not (Test-Path "$shots\\*.png")) { Write-Host "No screenshots to commit"; exit 0 }
+          $pngs = Get-ChildItem $shots -Filter *.png -ErrorAction SilentlyContinue
+          if (-not $pngs) { Write-Host "::error::COMMITSTEP no screenshot PNGs found in $shots"; exit 0 }
+          $pngs | ForEach-Object { Write-Host "::error::COMMITSTEP found $($_.Name) $($_.Length) bytes" }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add screenshots
-          if (-not (git diff --cached --quiet)) {
-            git commit -m "Render Task 2 restyled sample screenshots (CI)"
-            # On pull_request events checkout is a detached HEAD at the merge
-            # commit, so push explicitly to the PR head branch through the
-            # already-authenticated origin remote (no token in the URL).
-            if ($env:GITHUB_HEAD_REF) {
-              git push origin "HEAD:refs/heads/$env:GITHUB_HEAD_REF"
-            } else {
-              git push
-            }
-          } else {
-            Write-Host "Screenshots unchanged, nothing to commit"
+          if (git diff --cached --quiet) {
+            Write-Host "::error::COMMITSTEP nothing staged, screenshots unchanged"
+            exit 0
           }
+          git commit -m "Render Task 2 restyled sample screenshots (CI)"
+          if ($env:GITHUB_HEAD_REF) {
+            git push origin "HEAD:refs/heads/$env:GITHUB_HEAD_REF" 2>&1 | ForEach-Object { Write-Host "::error::COMMITPUSH $_" }
+          } else {
+            git push 2>&1 | ForEach-Object { Write-Host "::error::COMMITPUSH $_" }
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "::error::COMMITSTEP committed and pushed screenshots"
       - name: Export Windows build
         shell: pwsh
         run: |
