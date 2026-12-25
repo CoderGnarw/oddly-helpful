@@ -85,12 +85,20 @@ static func restyle_mesh(mesh: MeshInstance3D, palette: Palette, role_name: Stri
 ## any albedo_texture. White albedo becomes the full target; non-white
 ## albedo is gently lerped (0.3) toward the target so original character
 ## survives while still reading toward the palette.
+##
+## vertex_color_use is disabled because Kenney/KayKit GLBs bake bright
+## primary vertex colors into the geometry. Those vertex colors override
+## the material albedo during rendering, which is why proof screenshots show
+## pure green/blue/magenta instead of the palette tint. Disabling
+## vertex_color_use lets the tinted albedo (and texture) render instead.
+## Textures stored in albedo_texture are unaffected by this setting.
 static func _apply_tint(mat: StandardMaterial3D, target: Color) -> void:
 	var albedo := mat.albedo_color
 	if albedo.is_equal_approx(Color.WHITE):
 		mat.albedo_color = target
 	else:
 		mat.albedo_color = albedo.lerp(target, 0.3)
+	mat.vertex_color_use = false
 
 ## Collect every MeshInstance3D under a node, recursively.
 static func _meshes_under(node: Node) -> Array:
