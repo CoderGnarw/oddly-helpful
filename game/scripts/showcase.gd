@@ -51,14 +51,14 @@ func _diag_build() -> void:
 	var meshes := 0
 	var i := 0
 	for child in get_children():
+		total += 1
 		if child is MeshInstance3D:
 			meshes += 1
-		total += 1
-		i += 1
-		var aabb: AABB = child.get_aabb()
-		print("DIAG node=%d type=%s pos=%s aabb=%s" % [
-			i, child.get_class(), str(child.global_position), str(aabb)
-		])
+			i += 1
+			var aabb: AABB = child.get_aabb()
+			print("DIAG node=%d type=%s pos=%s aabb=%s" % [
+				i, child.get_class(), str(child.global_position), str(aabb)
+			])
 	print("DIAG children=%d mesh_instances=%d" % [total, meshes])
 	for pose in _poses.keys():
 		var p: Dictionary = _poses[pose]
@@ -103,7 +103,6 @@ func _build_environment() -> void:
 	sun.light_energy = 1.1
 	sun.rotation = Vector3(deg_to_rad(48.0), deg_to_rad(-35.0), deg_to_rad(0.0))
 	sun.shadow_enabled = true
-	sun.directional_shadow_distance = 60.0
 	add_child(sun)
 
 	# A warm lamp glow for the workshop corner.
