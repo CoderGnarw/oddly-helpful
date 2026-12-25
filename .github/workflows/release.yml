@@ -34,17 +34,20 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\godot" | Out-Null
-          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/$env:GODOT_VERSION/Godot_v$($env:GODOT_VERSION)_windows.x86_64.exe.zip" -OutFile "$env:RUNNER_TEMP\godot\godot.zip"
+          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/$env:GODOT_VERSION/Godot_v$($env:GODOT_VERSION)_win64.exe.zip" -OutFile "$env:RUNNER_TEMP\godot\godot.zip"
           Expand-Archive "$env:RUNNER_TEMP\godot\godot.zip" -DestinationPath "$env:RUNNER_TEMP\godot" -Force
           Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/$env:GODOT_VERSION/Godot_v$($env:GODOT_VERSION)_export_templates.tpz" -OutFile "$env:RUNNER_TEMP\godot\templates.tpz"
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\godot\templates" | Out-Null
-          Expand-Archive "$env:RUNNER_TEMP\godot\templates.tpz" -DestinationPath "$env:RUNNER_TEMP\godot\templates" -Force
+          Copy-Item "$env:RUNNER_TEMP\godot\templates.tpz" "$env:RUNNER_TEMP\godot\templates.zip" -Force
+          Expand-Archive "$env:RUNNER_TEMP\godot\templates.zip" -DestinationPath "$env:RUNNER_TEMP\godot\templates" -Force
           $tplDir = Join-Path $env:APPDATA "Godot\export_templates\4.4.stable"
           New-Item -ItemType Directory -Force -Path $tplDir | Out-Null
           $found = Get-ChildItem "$env:RUNNER_TEMP\godot\templates" -Recurse -Filter "windows_release_x86_64.exe" | Select-Object -First 1
           if (-not $found) { throw "Export template not found after unzip" }
           Copy-Item "$($found.DirectoryName)\*" $tplDir -Recurse -Force
-          "GODOT=$env:RUNNER_TEMP\godot\Godot_v$($env:GODOT_VERSION)_windows.x86_64.exe" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $godotExe = Get-ChildItem "$env:RUNNER_TEMP\godot" -Filter "*_win64.exe" | Select-Object -First 1
+          if (-not $godotExe) { throw "Godot executable not found after unzip" }
+          "GODOT=$($godotExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Stamp version from tag
         shell: pwsh
