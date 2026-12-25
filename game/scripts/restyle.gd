@@ -39,7 +39,7 @@ static func restyle_mesh(mesh: MeshInstance3D, palette: Palette, role_name: Stri
 	# Try to find a textured material on any surface to preserve it.
 	var surface_count := mesh.mesh.get_surface_count()
 	for i in surface_count:
-		var existing := mesh.mesh.get_surface_material(i)
+		var existing: Material = mesh.mesh.get_surface_material(i)
 		if existing is StandardMaterial3D:
 			var std := existing as StandardMaterial3D
 			if std.albedo_texture != null:
