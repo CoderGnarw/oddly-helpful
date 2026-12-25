@@ -27,27 +27,15 @@ static func restyle_tree(root: Node, palette: Palette, default_role: String = "w
 static func restyle_mesh(mesh: MeshInstance3D, palette: Palette, role_name: String) -> void:
 	if mesh.mesh == null:
 		return
-	var mat := mesh.material_override as BaseMaterial3D
-	if mat == null:
-		# No override yet; build one from the role and assign it.
-		mesh.material_override = MaterialLibrary.by_role(palette, role_name)
-		return
-	# An override already exists (or came from the import): warm and
-	# desaturate its albedo toward the palette instead of replacing it, so any
-	# texture detail survives.
-	var std := mat as StandardMaterial3D
-	if std == null:
-		return
-	var target: Color = palette.role(role_name)
-	var albedo := std.albedo_color
-	if albedo == Color.WHITE or albedo.is_equal_approx(Color.WHITE):
-		# White/grey base: take the role color directly.
-		std.albedo_color = target
-	else:
-		# Blend the existing albedo toward the palette role, keeping it warm and
-		# low-saturation. 0.65 toward the role is enough to win over a stock
-		# color without flattening a textured asset to a flat tint.
-		std.albedo_color = albedo.lerp(target, 0.65)
+	var mat := MaterialLibrary.by_role(palette, role_name)
+	# Set the material on every surface array directly. In the Compatibility
+	# renderer, material_override alone is not reliably applied to imported
+	# meshes with multiple surface arrays; setting surface materials is the
+	# robust path. Also keep material_override for renderers that honour it.
+	var surface_count := mesh.mesh.get_surface_count()
+	for i in surface_count:
+		mesh.mesh.set_surface_material(i, mat)
+	mesh.material_override = mat
 
 ## Collect every MeshInstance3D under a node, recursively.
 static func _meshes_under(node: Node) -> Array:
