@@ -54,7 +54,7 @@ func _diag_build() -> void:
 	var scene_max := Vector3(-1e9, -1e9, -1e9)
 	for m in all_meshes:
 		var aabb: AABB = m.get_aabb()
-		var gp := m.global_transform * aabb
+		var gp: AABB = m.global_transform * aabb
 		scene_min = min(scene_min, gp.position)
 		scene_max = max(scene_max, gp.position + gp.size)
 	print("DIAG scene_bounds min=%s max=%s" % [str(scene_min), str(scene_max)])
