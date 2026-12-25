@@ -64,7 +64,8 @@ verification is auditable without leaving the repo.
 
 | Asset | Source | Author | License | Used for |
 |---|---|---|---|---|
-| Adventurer character GLB variants | KayKit Character Pack Adventures 1.0 | Kay Lousberg | CC0 | Collector and townsfolk animated characters (Task 5) |
+| `Barbarian.glb`, `Knight.glb`, `Mage.glb`, `Rogue.glb`, `Rogue_Hooded.glb` (+ texture PNGs) | KayKit Character Pack Adventures 1.0 | Kay Lousberg | CC0 | Collector and townsfolk characters (Task 2 showcase, Task 5) |
+| `kaykit_adventures_LICENSE.txt` | KayKit Character Pack Adventures 1.0 | Kay Lousberg | CC0 | License text vendored in `game/assets/LICENSES/` |
 
 ## Audio (Kenney, via kenney.nl mirror, CC0)
 

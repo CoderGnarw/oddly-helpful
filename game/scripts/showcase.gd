@@ -2,12 +2,12 @@ class_name Showcase
 extends Node3D
 ## Dressed render-proof sample (Art Directive, Task 2).
 ##
-## Builds the four proof subjects the Task 2 PR must show rendering in-engine:
-## one house, one street corner, the workshop corner with its workbench, and
-## one character. Every imported prop is run through the Restyle pass so it
-## reads toward the warm pastel palette, and the scene carries the cozy
-## lighting recipe (warm directional sun, sky ambient, glow, soft fog) so a
-## plain screenshot reads as a cozy indie game with no UI.
+## Builds the proof subjects the Task 2 PR must show rendering in-engine:
+## one house, one street corner, the workshop corner with its workbench, one
+## character, and one combined frame showing all subjects together. Every
+## imported prop is run through the Restyle pass (which preserves textures
+## and only tints toward the palette), and the scene carries the cozy
+## lighting recipe so a plain screenshot reads as a cozy indie game.
 ##
 ## Layout runs along the X axis so each subject has its own camera pose. The
 ## screenshot harness (tools/screenshot.gd) drives poses by name and captures
@@ -21,12 +21,29 @@ const STREET_X := -8.0
 const WORKSHOP_X := 5.0
 const CHARACTER_X := 18.0
 
-# Kenney/Quaternius models are authored small; these scales bring them to
-# human-readable size so the camera (a few metres away) sees them clearly.
-const HOUSE_SCALE := Vector3(3.5, 3.5, 3.5)
-const STREET_SCALE := Vector3(3.0, 3.0, 3.0)
-const WORKSHOP_SCALE := Vector3(2.5, 2.5, 2.5)
-const CHARACTER_SCALE := Vector3(2.0, 2.0, 2.0)
+## World scale table: calibrated in real-world meters.
+##
+## Each scale is derived from the asset's native size (measured from its
+## AABB at scale 1.0) to hit the target real-world size. This ensures
+## relative sizes are correct: the house is taller than the lamp, the
+## character is chibi-sized, the tree is a real tree, etc.
+##
+## Native sizes (measured from OBJ vertex bounds / GLB AABBs):
+##   building-type-a.glb:   1.3m x 0.83m  -> scale 6.0  = ~5.0m tall house
+##   Streetlight_Single.obj: 0.13m x 1.09m -> scale 3.2 = ~3.5m lamp
+##   BirchTree_1.obj:        2.71m x 5.45m -> scale 1.0 = ~5.5m tree
+##   Street_Straight.obj:    2.0m x 0.25m  -> scale 1.0 = 2m road tile
+##   KayKit Rogue.glb:       ~1.8m tall    -> scale 0.7 = ~1.3m chibi
+##   Kenney bench/workshop:  small native   -> scale 1.5 = readable
+const SCALE_TABLE := {
+	"house": Vector3(6.0, 6.0, 6.0),
+	"street": Vector3(1.0, 1.0, 1.0),
+	"lamp": Vector3(3.2, 3.2, 3.2),
+	"tree": Vector3(1.0, 1.0, 1.0),
+	"bench": Vector3(1.5, 1.5, 1.5),
+	"furniture": Vector3(1.5, 1.5, 1.5),
+	"character": Vector3(0.7, 0.7, 0.7),
+}
 
 var _camera: Camera3D
 var _poses: Dictionary = {}
@@ -42,25 +59,11 @@ func _ready() -> void:
 	_setup_camera()
 
 
-func _collect_meshes(node: Node) -> Array:
-	var out: Array = []
-	for child in node.get_children():
-		if child is MeshInstance3D:
-			out.append(child)
-		out += _collect_meshes(child)
-	return out
-
-
-## Build the cozy WorldEnvironment: warm cream sky dome, Filmic tonemap,
-## soft glow, warm low-density fog, warm ambient. The sky is a large dome
-## mesh (not just an Environment background) because the Compatibility
-## renderer reliably renders mesh geometry but can drop Environment sky
-## backgrounds in a windowed capture.
+## Build the cozy WorldEnvironment: warm cream-horizon procedural sky, Filmic
+## tonemap, soft glow, warm low-density fog, warm sky ambient. This is the
+## configuration that produces lit renders in the Compatibility renderer's
+## windowed capture, so it must stay exactly as-is.
 func _build_environment() -> void:
-	# Cozy WorldEnvironment: warm cream-horizon procedural sky, Filmic
-	# tonemap, soft glow, warm low-density fog, warm sky ambient. This is the
-	# configuration that produces lit renders in the Compatibility renderer's
-	# windowed capture, so it must stay exactly as-is.
 	var env := Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = PALETTE.soft_sky
@@ -84,7 +87,7 @@ func _build_environment() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = PALETTE.honey_light
 	env.fog_light_energy = 0.6
-	env.fog_density = 0.006
+	env.fog_density = 0.004
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
@@ -110,7 +113,7 @@ func _build_environment() -> void:
 func _build_ground() -> void:
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(80.0, 80.0)
+	plane.size = Vector2(100.0, 100.0)
 	plane.material = MaterialLibrary.make_material(PALETTE, PALETTE.sage_green, "plaster")
 	ground.mesh = plane
 	ground.position = Vector3(0.0, 0.0, 0.0)
@@ -118,7 +121,7 @@ func _build_ground() -> void:
 	add_child(ground)
 
 
-## One house: a Kenney suburban facade, restyled.
+## One house: a Kenney suburban facade, restyled (texture preserved).
 func _build_house() -> void:
 	var scene := load("res://assets/models/kenney/street/building-type-a.glb") as PackedScene
 	if scene == null:
@@ -126,41 +129,45 @@ func _build_house() -> void:
 		return
 	var inst := scene.instantiate() as Node3D
 	inst.position = Vector3(HOUSE_X, 0.0, 0.0)
-	inst.scale = HOUSE_SCALE
+	inst.scale = SCALE_TABLE["house"]
 	add_child(inst)
 	Restyle.restyle_tree(inst, PALETTE, "plaster")
 
 
-## One street corner: a road tile, a streetlight, a tree and a bench, all
-## restyled, so the corner reads as a real dressed street.
+## One street corner: a road tile, a streetlight, a textured birch tree and
+## a bench, all restyled, so the corner reads as a real dressed street.
 func _build_street_corner() -> void:
-	var road := _add_asset("res://assets/models/quaternius/street/Street_Straight.obj", Vector3(STREET_X, 0.02, 0.0), STREET_SCALE, "asphalt")
-	var light := _add_asset("res://assets/models/quaternius/street/Streetlight_Single.obj", Vector3(STREET_X - 4.0, 0.0, -3.0), STREET_SCALE, "metal")
-	var tree := _add_asset("res://assets/models/kenney/street/tree-oak.glb", Vector3(STREET_X + 4.0, 0.0, -4.0), STREET_SCALE, "foliage")
-	var bench := _add_asset("res://assets/models/kenney/street/bench.glb", Vector3(STREET_X + 4.0, 0.0, 3.0), STREET_SCALE, "wood")
+	var road := _add_asset("res://assets/models/quaternius/street/Street_Straight.obj", Vector3(STREET_X, 0.02, 0.0), SCALE_TABLE["street"], "asphalt")
+	var light := _add_asset("res://assets/models/quaternius/street/Streetlight_Single.obj", Vector3(STREET_X - 4.0, 0.0, -3.0), SCALE_TABLE["lamp"], "metal")
+	# Quaternius BirchTree: properly textured with MTL, unlike the Kenney
+	# tree-oak which rendered as a flat brown blob on a stick.
+	var tree := _add_asset("res://assets/models/quaternius/nature/BirchTree_1.obj", Vector3(STREET_X + 4.0, 0.0, -4.0), SCALE_TABLE["tree"], "foliage")
+	var bench := _add_asset("res://assets/models/kenney/street/bench.glb", Vector3(STREET_X + 4.0, 0.0, 3.0), SCALE_TABLE["bench"], "wood")
 
 
 ## The workshop corner with its workbench: workbench, table, chair, shelving,
-## lamp, rug and a box, restyled to read as a cozy organized mess.
+## lamp, rug and a box, restyled to read as a cozy organized mess. Textures
+## are preserved by the Restyle pass; only the albedo is tinted.
 func _build_workshop_corner() -> void:
-	_add_asset("res://assets/models/kenney/workshop/stoolbar.glb", Vector3(WORKSHOP_X, 0.0, -2.0), WORKSHOP_SCALE, "wood")
-	_add_asset("res://assets/models/kenney/workshop/table.glb", Vector3(WORKSHOP_X + 3.0, 0.0, -2.0), WORKSHOP_SCALE, "wood")
-	_add_asset("res://assets/models/kenney/workshop/chair.glb", Vector3(WORKSHOP_X + 3.0, 0.0, 2.0), WORKSHOP_SCALE, "wood")
-	_add_asset("res://assets/models/kenney/workshop/kitchencabinet.glb", Vector3(WORKSHOP_X - 3.0, 0.0, -3.0), WORKSHOP_SCALE, "painted_wood")
-	_add_asset("res://assets/models/kenney/workshop/lamproundtable.glb", Vector3(WORKSHOP_X + 3.0, 0.0, -3.0), WORKSHOP_SCALE, "metal")
-	_add_asset("res://assets/models/kenney/workshop/ruground.glb", Vector3(WORKSHOP_X, 0.01, 0.0), WORKSHOP_SCALE, "fabric")
-	_add_asset("res://assets/models/kenney/workshop/cardboardboxclosed.glb", Vector3(WORKSHOP_X - 2.0, 0.0, 2.0), WORKSHOP_SCALE, "paper")
+	_add_asset("res://assets/models/kenney/workshop/stoolbar.glb", Vector3(WORKSHOP_X, 0.0, -2.0), SCALE_TABLE["furniture"], "wood")
+	_add_asset("res://assets/models/kenney/workshop/table.glb", Vector3(WORKSHOP_X + 3.0, 0.0, -2.0), SCALE_TABLE["furniture"], "wood")
+	_add_asset("res://assets/models/kenney/workshop/chair.glb", Vector3(WORKSHOP_X + 3.0, 0.0, 2.0), SCALE_TABLE["furniture"], "wood")
+	_add_asset("res://assets/models/kenney/workshop/kitchencabinet.glb", Vector3(WORKSHOP_X - 3.0, 0.0, -3.0), SCALE_TABLE["furniture"], "painted_wood")
+	_add_asset("res://assets/models/kenney/workshop/lamproundtable.glb", Vector3(WORKSHOP_X + 3.0, 0.0, -3.0), SCALE_TABLE["furniture"], "metal")
+	_add_asset("res://assets/models/kenney/workshop/ruground.glb", Vector3(WORKSHOP_X, 0.01, 0.0), SCALE_TABLE["furniture"], "fabric")
+	_add_asset("res://assets/models/kenney/workshop/cardboardboxclosed.glb", Vector3(WORKSHOP_X - 2.0, 0.0, 2.0), SCALE_TABLE["furniture"], "paper")
 
 
-## One character: a Kenney blocky townsfolk, restyled, standing on the ground.
+## One character: a KayKit Rogue (face, hair, clothes), restyled with
+## textures preserved, standing on the ground at chibi scale.
 func _build_character() -> void:
-	var scene := load("res://assets/models/kenney/characters/character-a.glb") as PackedScene
+	var scene := load("res://assets/models/kaykit/characters/Rogue.glb") as PackedScene
 	if scene == null:
-		push_warning("Showcase: character asset missing")
+		push_warning("Showcase: KayKit character asset missing")
 		return
 	var inst := scene.instantiate() as Node3D
 	inst.position = Vector3(CHARACTER_X, 0.0, 0.0)
-	inst.scale = CHARACTER_SCALE
+	inst.scale = SCALE_TABLE["character"]
 	add_child(inst)
 	Restyle.restyle_tree(inst, PALETTE, "fabric")
 
@@ -197,10 +204,14 @@ func _setup_camera() -> void:
 	_camera.current = true
 	# Cameras sit a few metres from each subject at a comfortable eye height,
 	# framing the subject with sky/ground visible around it.
-	_poses["house"] = {"pos": Vector3(HOUSE_X - 7.0, 4.0, 7.0), "look": Vector3(HOUSE_X, 3.0, 0.0)}
-	_poses["street"] = {"pos": Vector3(STREET_X - 5.0, 4.0, 6.0), "look": Vector3(STREET_X, 2.0, 0.0)}
-	_poses["workshop"] = {"pos": Vector3(WORKSHOP_X - 5.0, 4.0, 6.0), "look": Vector3(WORKSHOP_X, 1.5, -1.0)}
-	_poses["character"] = {"pos": Vector3(CHARACTER_X - 4.0, 3.0, 5.0), "look": Vector3(CHARACTER_X, 1.5, 0.0)}
+	_poses["house"] = {"pos": Vector3(HOUSE_X - 12.0, 6.0, 12.0), "look": Vector3(HOUSE_X, 3.0, 0.0)}
+	_poses["street"] = {"pos": Vector3(STREET_X - 6.0, 5.0, 8.0), "look": Vector3(STREET_X, 2.0, 0.0)}
+	_poses["workshop"] = {"pos": Vector3(WORKSHOP_X - 5.0, 4.0, 7.0), "look": Vector3(WORKSHOP_X, 1.5, -1.0)}
+	_poses["character"] = {"pos": Vector3(CHARACTER_X - 3.0, 2.0, 4.0), "look": Vector3(CHARACTER_X, 1.0, 0.0)}
+	# Combined frame: wide shot showing house, street (lamp + tree + road),
+	# workshop furniture and character all together so relative sizes are
+	# verifiable in one image.
+	_poses["combined"] = {"pos": Vector3(-1.0, 14.0, 30.0), "look": Vector3(-1.0, 2.0, 0.0)}
 
 
 ## Apply a named camera pose. Returns true if the pose exists.
