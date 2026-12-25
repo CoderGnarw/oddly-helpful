@@ -206,57 +206,22 @@ jobs:
         # release is tagged portable-<sha> (one per build) and reused on
         # rebuilds of the same commit via --clobber. No --target: the asset is
         # a downloadable file, so the release's commit target is irrelevant.
+        # gh release create takes the zip as a positional argument, not a flag.
         if: github.event_name == 'pull_request'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        continue-on-error: true
         run: |
           $short = $env:GITHUB_SHA.Substring(0,7)
           $tag = "portable-$short"
           $zip = "$env:GITHUB_WORKSPACE\\OddlyHelpful-windows-portable-$short.zip"
-          $log = "$env:RUNNER_TEMP\\release_publish.log"
-          if (-not (Test-Path $zip)) {
-            "$env:GITHUB_SHA - ERROR zip not found: $zip" | Out-File $log -Encoding utf8
-            throw "zip not found: $zip"
-          }
+          if (-not (Test-Path $zip)) { throw "zip not found: $zip" }
           $notes = "Portable Windows build for commit $env:GITHUB_SHA. Extract and run OddlyHelpful.exe - no install required. This is the look-gate proof-parity artifact: run it on a real PC to verify materials, lighting, and palette in the actual game."
-          $out = & gh release view $tag --json tagName 2>&1
-          "$env:GITHUB_SHA - gh release view exit=$LASTEXITCODE output=$out" | Out-File $log -Encoding utf8
+          gh release view $tag --json tagName > $null 2>&1
           if ($LASTEXITCODE -eq 0) {
-            $out2 = & gh release upload $tag --clobber $zip 2>&1
-            "$env:GITHUB_SHA - gh release upload exit=$LASTEXITCODE output=$out2" | Out-File $log -Append -Encoding utf8
+            gh release upload $tag --clobber $zip
             Write-Host "Updated release $tag"
           } else {
-            $out3 = & gh release create $tag $zip --title "Portable build $short" --notes $notes 2>&1
-            "$env:GITHUB_SHA - gh release create exit=$LASTEXITCODE output=$out3" | Out-File $log -Append -Encoding utf8
+            gh release create $tag $zip --title "Portable build $short" --notes $notes
             Write-Host "Created release $tag"
           }
-      - name: Commit release log
-        # Persist the release-publish debug log so the failure cause can be
-        # read back from the repo (the sandbox cannot fetch CI logs from the
-        # blocked Azure blob host). Safe to skip when the log is absent.
-        if: github.event_name == 'pull_request'
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          $src = "$env:RUNNER_TEMP\\release_publish.log"
-          if (-not (Test-Path $src)) { Write-Host "no release log"; exit 0 }
-          New-Item -ItemType Directory -Force -Path "screenshots" | Out-Null
-          Copy-Item $src "screenshots\\release-publish.log" -Force
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ($env:GITHUB_HEAD_REF) {
-            git fetch origin "$env:GITHUB_HEAD_REF" 2>&1 | ForEach-Object { Write-Host "::error::RLOGFETCH $_" }
-            git reset --hard "origin/$env:GITHUB_HEAD_REF" 2>&1 | ForEach-Object { Write-Host "::error::RLOGRESET $_" }
-            Copy-Item $src "screenshots\\release-publish.log" -Force
-          }
-          git add screenshots/release-publish.log
-          if (git diff --cached --quiet) { Write-Host "release log unchanged"; exit 0 }
-          git commit -m "CI: publish portable build release log (debug)"
-          if ($env:GITHUB_HEAD_REF) {
-            git push origin "HEAD:refs/heads/$env:GITHUB_HEAD_REF" 2>&1 | ForEach-Object { Write-Host "::error::RLOGPUSH $_" }
-          } else {
-            git push 2>&1 | ForEach-Object { Write-Host "::error::RLOGPUSH $_" }
-          }
-          Write-Host "committed release-publish.log"
