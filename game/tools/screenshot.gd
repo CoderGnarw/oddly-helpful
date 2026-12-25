@@ -45,7 +45,7 @@ func _initialize() -> void:
 		if img == null or img.is_empty():
 			push_error("screenshot.gd: empty image for pose " + str(pose))
 			continue
-		var path := _out_dir.rstrip("/") + "/" + pose + ".png"
+		var path: String = _out_dir.rstrip("/") + "/" + pose + ".png"
 		var err := img.save_png(path)
 		if err != OK:
 			push_error("screenshot.gd: save_png failed for " + path)

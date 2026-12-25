@@ -38,7 +38,7 @@ static func restyle_mesh(mesh: MeshInstance3D, palette: Palette, role_name: Stri
 	var std := mat as StandardMaterial3D
 	if std == null:
 		return
-	var target := palette.role(role_name)
+	var target: Color = palette.role(role_name)
 	var albedo := std.albedo_color
 	if albedo == Color.WHITE or albedo.is_equal_approx(Color.WHITE):
 		# White/grey base: take the role color directly.

@@ -13,7 +13,7 @@ extends Node3D
 ## screenshot harness (tools/screenshot.gd) drives poses by name and captures
 ## one PNG per subject.
 
-const PALETTE: Palette = Palette.new()
+var PALETTE: Palette = Palette.new()
 
 # Subject spacing along X.
 const HOUSE_X := -20.0
