@@ -53,7 +53,8 @@ func _diag_build() -> void:
 	for child in get_children():
 		var child_meshes := _collect_meshes(child)
 		if child_meshes.is_empty():
-			print("DIAG child class=%s pos=%s (no meshes)" % [child.get_class(), str(child.global_position)])
+			if child is Node3D:
+				print("DIAG child class=%s pos=%s (no meshes)" % [child.get_class(), str(child.global_position)])
 			continue
 		var cmin := Vector3(1e9, 1e9, 1e9)
 		var cmax := Vector3(-1e9, -1e9, -1e9)
