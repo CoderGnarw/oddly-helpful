@@ -50,7 +50,6 @@ func _build_environment() -> void:
 	var sky := ProceduralSkyMaterial.new()
 	sky.sky_top_color = PALETTE.soft_sky
 	sky.sky_horizon_color = PALETTE.honey_light
-	sky.ground_color = PALETTE.warm_wood
 	sky.sun_color = PALETTE.honey_light
 	sky.sun_energy = 1.2
 	sky.sun_angle_max = 1.05
