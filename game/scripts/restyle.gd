@@ -4,24 +4,33 @@ extends RefCounted
 ## the warm pastel palette so stock asset colors stop fighting the look.
 ##
 ## PRINCIPLE: textures survive, colors shift. The restyle NEVER replaces a
-## textured material with a flat color. For each MeshInstance3D:
-##   - If the mesh carries a textured material (Kenney GLB, KayKit GLB),
-##     clone the existing StandardMaterial3D, gently tint its albedo toward
-##     the palette role, and apply it BOTH as the mesh surface material
-##     (surface_set_material) and as the instance material_override. The
-##     albedo_texture is preserved untouched, so faces, hair, clothing
-##     detail, and surface detail all survive.
-##   - If the mesh is flat/untextured (Quaternius OBJ with plain-color MTL),
-##     apply a full role material from the MaterialLibrary at both levels.
+## textured material with a flat color.
 ##
-## Setting the material at both mesh-surface level and instance-override
-## level maximizes the chance the renderer applies it: different renderers
-## (Compatibility, Forward+, Mobile) honor different paths, and the
-## windowed screenshot capture has proven unreliable across all of them.
+## ROLE CLASSIFICATION (see ART_GUIDE.md "Restyle system"):
+##   PAINTABLE surfaces (plaster, painted_wood, paper, asphalt) are tinted
+##   toward the palette role: white albedo becomes the full role color,
+##   non-white albedo is gently lerped (0.3) toward the role. A green roof
+##   lerped toward cream reads as muted sage, not mint.
+##   NATURAL surfaces (wood, foliage, fabric, metal, earth) are preserved
+##   completely: the source albedo_color and albedo_texture are kept
+##   untouched (no lerp). Leaves read green, wood reads wood, skin and hair
+##   keep their character.
 ##
-## The tint is intentionally gentle (0.3 toward the role) so a textured
+## For each MeshInstance3D surface:
+##   - Clone the surface's OWN StandardMaterial3D (preserving albedo_texture).
+##   - Apply the tint according to the surface's role classification.
+##   - Set the clone back on that surface (surface_set_material) and as the
+##     instance material_override (for renderers that only honor overrides).
+##   - If no StandardMaterial3D surface exists, apply the flat role material.
+##
+## vertex_color_use is disabled on all materials because Kenney/KayKit GLBs
+## bake bright primary vertex colors into geometry that would otherwise
+## override the material albedo during rendering.
+##
+## The tint is intentionally gentle (0.3) for paintable surfaces so a textured
 ## asset keeps its character while still reading toward the warm pastel
-## palette. A flat white blob is never the intended outcome.
+## palette. Natural surfaces are never tinted - their source color variation
+## is the point.
 
 ## Walk a node tree and restyle every MeshInstance3D it contains. Returns the
 ## number of meshes tinted, so a caller can assert the pass actually did work
@@ -33,72 +42,85 @@ static func restyle_tree(root: Node, palette: Palette, default_role: String = "w
 		count += 1
 	return count
 
+## Classify a role name as paintable or natural.
+##
+## Paintable surfaces (walls, roofs, trim, painted accents, roads) are
+## recolored toward the palette. Natural surfaces (wood, foliage, fabric,
+## metal, earth) are preserved completely - their source texture and color
+## variation are the point and must not be bleached.
+##
+## This table is the single source of truth for the classification; document
+## it in ART_GUIDE.md and update both together.
+static func is_paintable(role_name: String) -> bool:
+	match role_name:
+		"plaster", "painted_wood", "paper", "asphalt":
+			return true
+	return false
+
 ## Restyle a single MeshInstance3D.
 ##
-## Inspect each surface for a StandardMaterial3D. If found, clone it, tint
-## its albedo toward the palette role (keeping any albedo_texture), and apply
-## the tinted clone at both the mesh-surface level (surface_set_material) and
-## the instance level (material_override). If no StandardMaterial3D surface
-## exists, apply the flat role material at both levels.
+## For each surface of the mesh: clone that surface's own StandardMaterial3D
+## (preserving albedo_texture), apply the tint according to the role
+## classification (paintable = lerp toward palette, natural = preserve), set
+## it back on the surface via surface_set_material, and also set it as the
+## instance material_override. If no StandardMaterial3D surfaces exist, apply
+## the flat role material.
 static func restyle_mesh(mesh: MeshInstance3D, palette: Palette, role_name: String) -> void:
 	if mesh.mesh == null:
 		return
 	var target: Color = palette.role(role_name)
+	var paintable: bool = is_paintable(role_name)
 
-	# Build the tinted material: prefer a textured StandardMaterial3D surface,
-	# fall back to the first StandardMaterial3D surface, fall back to flat.
-	var tinted: StandardMaterial3D = null
-	if mesh.mesh is ArrayMesh:
-		var array_mesh: ArrayMesh = mesh.mesh as ArrayMesh
-		var surface_count := array_mesh.get_surface_count()
-		var first_std: StandardMaterial3D = null
-		for i in surface_count:
-			var existing: Material = array_mesh.surface_get_material(i)
-			if existing is StandardMaterial3D:
-				var std := existing as StandardMaterial3D
-				if std.albedo_texture != null:
-					tinted = std.duplicate() as StandardMaterial3D
-					_apply_tint(tinted, target)
-					break
-				if first_std == null:
-					first_std = std
-			if tinted == null and first_std != null:
-				tinted = first_std.duplicate() as StandardMaterial3D
-				_apply_tint(tinted, target)
-
-	if tinted == null:
-		# No StandardMaterial3D surface: flat role material.
-		tinted = MaterialLibrary.by_role(palette, role_name)
-
-	# Apply at mesh-surface level (each surface gets the tinted material).
 	if mesh.mesh is ArrayMesh:
 		var am: ArrayMesh = mesh.mesh as ArrayMesh
-		for i in am.get_surface_count():
-			am.surface_set_material(i, tinted)
+		var surface_count := am.get_surface_count()
+		var found_std := false
+		for i in surface_count:
+			var existing: Material = am.surface_get_material(i)
+			if existing is StandardMaterial3D:
+				found_std = true
+				var std := existing as StandardMaterial3D
+				var tinted := std.duplicate() as StandardMaterial3D
+				_apply_tint(tinted, target, paintable)
+				am.surface_set_material(i, tinted)
 
-	# Also apply at instance level as a fallback for renderers that only
-	# honor material_override.
-	mesh.material_override = tinted
+		# Also set material_override to the last tinted surface's material
+		# as a fallback for renderers that only honor instance overrides.
+		if found_std:
+			var last_mat: Material = am.surface_get_material(surface_count - 1)
+			if last_mat is StandardMaterial3D:
+				mesh.material_override = last_mat
+			return
+
+	# No StandardMaterial3D surfaces (bare primitive, untextured OBJ): apply
+	# the flat role material. Paintable surfaces get the palette color;
+	# natural surfaces get a material matching their source character.
+	mesh.material_override = MaterialLibrary.by_role(palette, role_name)
 
 
-## Tint a StandardMaterial3D's albedo toward the target color, preserving
-## any albedo_texture. White albedo becomes the full target; non-white
-## albedo is gently lerped (0.3) toward the target so original character
-## survives while still reading toward the palette.
+## Apply the tint to a cloned StandardMaterial3D according to the role
+## classification.
 ##
-## vertex_color_use is disabled because Kenney/KayKit GLBs bake bright
-## primary vertex colors into the geometry. Those vertex colors override
-## the material albedo during rendering, which is why proof screenshots show
-## pure green/blue/magenta instead of the palette tint. Disabling
-## vertex_color_use lets the tinted albedo (and texture) render instead.
-## Textures stored in albedo_texture are unaffected by this setting.
-static func _apply_tint(mat: StandardMaterial3D, target: Color) -> void:
+## For paintable surfaces: white albedo becomes the full role color (the
+## texture on top shows the detail); non-white albedo is gently lerped (0.3)
+## toward the role so the original character survives while reading toward
+## the palette.
+##
+## For natural surfaces: the albedo is left completely untouched. The source
+## color variation (wood grain, leaf green, fabric hue) is preserved as-is.
+## vertex_color_use is disabled on all materials so baked GLB vertex colors
+## do not override the albedo/texture during rendering.
+static func _apply_tint(mat: StandardMaterial3D, target: Color, paintable: bool) -> void:
+	mat.vertex_color_use = false
+	if not paintable:
+		# Natural surface: preserve source albedo and texture completely.
+		# No lerp - leaves read green, wood reads wood, skin reads skin.
+		return
 	var albedo := mat.albedo_color
 	if albedo.is_equal_approx(Color.WHITE):
 		mat.albedo_color = target
 	else:
 		mat.albedo_color = albedo.lerp(target, 0.3)
-	mat.vertex_color_use = false
 
 ## Collect every MeshInstance3D under a node, recursively.
 static func _meshes_under(node: Node) -> Array:
