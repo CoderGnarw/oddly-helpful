@@ -78,6 +78,40 @@ func _diag_build() -> void:
 		scene_min = Vector3(min(scene_min.x, corner_min.x), min(scene_min.y, corner_min.y), min(scene_min.z, corner_min.z))
 		scene_max = Vector3(max(scene_max.x, corner_max.x), max(scene_max.y, corner_max.y), max(scene_max.z, corner_max.z))
 	print("DIAG scene_bounds min=%s max=%s" % [str(scene_min), str(scene_max)])
+	# Verify the WorldEnvironment is in the tree and the viewport picks it up.
+	var world_env := get_node_or_null("WorldEnvironment")
+	if world_env == null:
+		for child in get_children():
+			if child is WorldEnvironment:
+				world_env = child
+				break
+	if world_env != null:
+		var env := world_env.environment
+		print("DIAG world_env found=true env_set=%s tonemap=%d bg_mode=%d" % [
+			env != null,
+			env.tonemap_mode if env != null else -1,
+			env.background_mode if env != null else -1
+		])
+	else:
+		print("DIAG world_env found=false")
+	# Verify each mesh has a material_override and report its albedo.
+	var mat_checked := 0
+	for m in all_meshes:
+		var mo := m.material_override
+		if mo != null:
+			mat_checked += 1
+			var std := mo as StandardMaterial3D
+			if std != null:
+				print("DIAG mesh_mat mesh=%d override=Standard albedo=%s" % [
+					all_meshes.index(m), std.albedo_color
+				])
+			else:
+				print("DIAG mesh_mat mesh=%d override=%s (not Standard)" % [
+					all_meshes.index(m), mo.get_class()
+				])
+		else:
+			print("DIAG mesh_mat mesh=%d override=NONE" % all_meshes.index(m))
+	print("DIAG meshes_with_override=%d of %d" % [mat_checked, all_meshes.size()])
 	for pose in _poses.keys():
 		var p: Dictionary = _poses[pose]
 		print("DIAG pose=%s cam_pos=%s look=%s" % [pose, str(p["pos"]), str(p["look"])])
