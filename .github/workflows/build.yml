@@ -29,6 +29,7 @@ jobs:
   windows-build:
     name: Windows build and smoke test
     runs-on: windows-latest
+    timeout-minutes: 20
     needs: data-checks
     steps:
       - uses: actions/checkout@v4
@@ -64,10 +65,15 @@ jobs:
         run: |
           $out = "$env:RUNNER_TEMP\smoke-out.txt"
           $err = "$env:RUNNER_TEMP\smoke-err.txt"
-          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--','--smoke-test') -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
-          Get-Content $out -ErrorAction SilentlyContinue | Select-Object -Last 12 | ForEach-Object { Write-Host "::error::SMOKE $_" }
-          Get-Content $err -ErrorAction SilentlyContinue | Select-Object -Last 12 | ForEach-Object { Write-Host "::error::SMOKEERR $_" }
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--','--smoke-test') -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+          $finished = $p.WaitForExit(120000)
+          if (-not $finished) { Write-Host "::error::SMOKE TIMEOUT 120s, killing process"; try { $p.Kill() } catch { Write-Host "::error::SMOKE kill failed" } }
+          Get-Content $out -ErrorAction SilentlyContinue | Select-Object -Last 20 | ForEach-Object { Write-Host "::error::SMOKE $_" }
+          Get-Content $err -ErrorAction SilentlyContinue | Select-Object -Last 20 | ForEach-Object { Write-Host "::error::SMOKEERR $_" }
+          if (-not $finished) { exit 124 }
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          $txt = Get-Content $out -Raw -ErrorAction SilentlyContinue
+          if ($txt -notmatch 'SMOKE_TEST_PASS') { throw "SMOKE_TEST_PASS marker missing from game output" }
       - name: Export Windows build
         shell: pwsh
         run: |
