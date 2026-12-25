@@ -96,7 +96,7 @@ jobs:
           # Windowed run (NOT --headless): headless uses a dummy renderer with no
           # framebuffer, so get_texture().get_image() is empty. The harness quits
           # itself after capturing, so -Wait is safe.
-          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--path','game','--rendering-driver','opengl3','-s','res://tools/screenshot.gd','--',$shots) -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--path','game','--rendering-driver','vulkan','-s','res://tools/screenshot.gd','--',$shots) -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
           $renderErrs = Get-Content $err -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SCRIPT ERROR|Parse Error|at: GDScript|Failed to load|empty image' } | Select-Object -Unique
           if ($renderErrs) { Write-Host "::error::RENDERERR $($renderErrs -join ' | ')" }
           Get-Content $out -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SCREENSHOT' } | ForEach-Object { Write-Host $_ }
