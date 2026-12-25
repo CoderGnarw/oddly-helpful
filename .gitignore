@@ -7,8 +7,6 @@ game/.godot/
 build/
 game/build/
 installer/output/
-*.exe
-*.pck
 *.zip
 
 # OS and editor noise

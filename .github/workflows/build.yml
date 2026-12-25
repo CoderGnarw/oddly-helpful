@@ -73,9 +73,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path "game\build\windows\OddlyHelpful.exe")) { throw "Export produced no exe" }
 
+      - name: Stage portable build for upload
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "upload\OddlyHelpful" | Out-Null
+          Copy-Item "game\build\windows\*" "upload\OddlyHelpful\" -Recurse -Force
+          Get-ChildItem "upload\OddlyHelpful"
+
       - name: Upload portable build artifact
         uses: actions/upload-artifact@v4
         with:
           name: OddlyHelpful-windows-portable
-          path: game/build/windows/
+          path: upload/
           if-no-files-found: error
