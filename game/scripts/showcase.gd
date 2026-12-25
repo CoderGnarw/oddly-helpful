@@ -44,12 +44,29 @@ func _ready() -> void:
 
 
 ## Diagnostics for the render harness: walk the FULL tree recursively so
-## nested GLTF/OBJ meshes are counted, report scene bounds, what loaded, how
-## big each subject is, and where the camera ends up. Surfaced via the render
-## step so a mis-scaled or missing subject is visible without a GPU.
+## nested GLTF/OBJ meshes are counted, report per-child subject bounds, scene
+## bounds, and camera poses. Surfaced via the render step so a mis-scaled or
+## missing subject is visible without a GPU.
 func _diag_build() -> void:
 	var all_meshes: Array = _collect_meshes(self)
 	print("DIAG total_mesh_instances=%d" % all_meshes.size())
+	for child in get_children():
+		var child_meshes := _collect_meshes(child)
+		if child_meshes.is_empty():
+			print("DIAG child class=%s pos=%s (no meshes)" % [child.get_class(), str(child.global_position)])
+			continue
+		var cmin := Vector3(1e9, 1e9, 1e9)
+		var cmax := Vector3(-1e9, -1e9, -1e9)
+		for m in child_meshes:
+			var aabb: AABB = m.get_aabb()
+			var gp: AABB = m.global_transform * aabb
+			var corner_min: Vector3 = gp.position
+			var corner_max: Vector3 = gp.position + gp.size
+			cmin = Vector3(min(cmin.x, corner_min.x), min(cmin.y, corner_min.y), min(cmin.z, corner_min.z))
+			cmax = Vector3(max(cmax.x, corner_max.x), max(cmax.y, corner_max.y), max(cmax.z, corner_max.z))
+		print("DIAG child class=%s pos=%s meshes=%d bounds_min=%s bounds_max=%s" % [
+			child.get_class(), str(child.global_position), child_meshes.size(), str(cmin), str(cmax)
+		])
 	var scene_min := Vector3(1e9, 1e9, 1e9)
 	var scene_max := Vector3(-1e9, -1e9, -1e9)
 	for m in all_meshes:
