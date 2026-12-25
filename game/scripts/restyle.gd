@@ -28,13 +28,9 @@ static func restyle_mesh(mesh: MeshInstance3D, palette: Palette, role_name: Stri
 	if mesh.mesh == null:
 		return
 	var mat := MaterialLibrary.by_role(palette, role_name)
-	# Set the material on every surface array directly. In the Compatibility
-	# renderer, material_override alone is not reliably applied to imported
-	# meshes with multiple surface arrays; setting surface materials is the
-	# robust path. Also keep material_override for renderers that honour it.
-	var surface_count := mesh.mesh.get_surface_count()
-	for i in surface_count:
-		mesh.mesh.set_surface_material(i, mat)
+	# Apply a fresh role material as the override. In the Compatibility
+	# renderer, material_override is honoured for imported meshes; the
+	# albedo tint carries the palette onto every surface.
 	mesh.material_override = mat
 
 ## Collect every MeshInstance3D under a node, recursively.

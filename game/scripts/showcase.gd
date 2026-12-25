@@ -104,11 +104,7 @@ func _build_environment() -> void:
 	# sky at the top to honey at the horizon. Rendered as geometry so it
 	# always shows in every renderer.
 	var dome := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 100.0
-	sphere.height = 200.0
-	sphere.width_segments = 24
-	sphere.height_segments = 16
+	var sphere := SphereMesh.new(100.0, 200.0, 24, 16)
 	dome.mesh = sphere
 	dome.position = Vector3(0.0, 50.0, 0.0)
 	dome.scale = Vector3(1.0, 0.5, 1.0)

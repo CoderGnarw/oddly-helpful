@@ -1,6 +1,6 @@
-shader_type sky_shader;
+shader_type spatial;
 ## Sky dome gradient shader (Art Directive, Task 2).
-## Renders a vertical gradient on a large inverted sphere: soft sky at the
+## Renders a vertical gradient on a large flattened sphere: soft sky at the
 ## top, honey at the horizon, warm wood below. Used by the showcase scene so
 ## the sky renders as geometry (reliable in the Compatibility renderer, which
 ## can drop Environment sky backgrounds in a windowed capture).
@@ -24,4 +24,5 @@ void shade() {
 		col = mix(side_color, horizon_color, smoothstep(0.0, 0.5, h));
 	}
 	color = col;
+	alpha = 1.0;
 }
