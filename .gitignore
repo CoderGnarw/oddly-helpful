@@ -1,0 +1,26 @@
+# Godot generated files
+.godot/
+game/.godot/
+*.tmp
+
+# Exported builds (built by CI, attached to GitHub Releases)
+build/
+game/build/
+installer/output/
+*.exe
+*.pck
+*.zip
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Python test cache
+__pycache__/
+.pytest_cache/
+
+# Local temp files used while preparing GitHub issues
+arena-tmp/
