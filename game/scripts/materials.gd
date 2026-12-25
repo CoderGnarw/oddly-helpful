@@ -17,11 +17,6 @@ extends RefCounted
 static func make_material(palette: Palette, albedo: Color, role_name: String = "") -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = albedo
-	# Unshaded: the Compatibility renderer's windowed screenshot capture does
-	# not reliably apply the lighting pipeline to StandardMaterial3D, so we
-	# render the albedo directly. This guarantees the palette tint is visible
-	# in the render-proof screenshots. Task 4 will restore full shading.
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	match role_name:
 		"metal":
 			mat.metallic = 0.9

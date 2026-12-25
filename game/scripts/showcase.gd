@@ -79,31 +79,32 @@ func _collect_meshes(node: Node) -> Array:
 ## renderer reliably renders mesh geometry but can drop Environment sky
 ## backgrounds in a windowed capture.
 func _build_environment() -> void:
-	# Fill light: the Compatibility renderer does not reliably apply
-	# WorldEnvironment ambient lighting in a windowed capture, so a second
-	# DirectionalLight3D from the opposite side provides base illumination.
-	var fill := DirectionalLight3D.new()
-	fill.light_color = PALETTE.cream_paper
-	fill.light_energy = 0.8
-	fill.rotation = Vector3(deg_to_rad(-40.0), deg_to_rad(145.0), deg_to_rad(0.0))
-	add_child(fill)
-
 	# Set the viewport clear color to a warm sky so the background shows even
-	# if the Environment background is not applied by the renderer.
+	# if the Environment sky background is not rendered by the Compatibility
+	# renderer in a windowed capture.
 	get_viewport().clear_color = PALETTE.soft_sky
 
-	# Environment for tonemapping, glow and fog (best-effort; the Compatibility
-	# renderer may or may not apply these, but they don't hurt).
+	# Cozy WorldEnvironment: warm cream-horizon procedural sky, Filmic
+	# tonemap, soft glow, warm low-density fog, warm sky ambient. The
+	# AMBIENT_SOURCE_SKY setting is what actually lights the scene in the
+	# Compatibility renderer's windowed capture, so it must stay.
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = PALETTE.soft_sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = PALETTE.cream_paper
-	env.ambient_light_energy = 0.9
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = PALETTE.soft_sky
+	sky_mat.sky_horizon_color = PALETTE.honey_light
+	sky_mat.ground_horizon_color = PALETTE.warm_wood
+	sky_mat.ground_bottom_color = PALETTE.ink_brown
+	sky_mat.sun_angle_max = 1.05
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 1.2
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.1
 	env.glow_enabled = true
-	env.glow_intensity = 0.25
+	env.glow_intensity = 0.3
 	env.glow_strength = 0.8
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.glow_hdr_threshold = 1.0
@@ -118,7 +119,7 @@ func _build_environment() -> void:
 	# Warm late-afternoon sun: honey tint, low angle for long soft shadows.
 	var sun := DirectionalLight3D.new()
 	sun.light_color = PALETTE.honey_light
-	sun.light_energy = 2.0
+	sun.light_energy = 1.5
 	sun.rotation = Vector3(deg_to_rad(48.0), deg_to_rad(-35.0), deg_to_rad(0.0))
 	sun.shadow_enabled = true
 	add_child(sun)
@@ -127,7 +128,7 @@ func _build_environment() -> void:
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(WORKSHOP_X, 4.0, -1.5)
 	lamp.light_color = PALETTE.butter_yellow
-	lamp.light_energy = 4.0
+	lamp.light_energy = 3.0
 	lamp.omni_range = 8.0
 	lamp.omni_attenuation = 1.0
 	add_child(lamp)
