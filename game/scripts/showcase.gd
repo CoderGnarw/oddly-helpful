@@ -40,28 +40,6 @@ func _ready() -> void:
 	_build_workshop_corner()
 	_build_character()
 	_setup_camera()
-	_diag_build()
-
-
-## Diagnostics for the render harness: report total mesh count, scene bounds,
-## and camera poses. Surfaced via the render step so a mis-scaled or missing
-## subject is visible without a GPU.
-func _diag_build() -> void:
-	var all_meshes: Array = _collect_meshes(self)
-	print("DIAG total_mesh_instances=%d" % all_meshes.size())
-	var scene_min := Vector3(1e9, 1e9, 1e9)
-	var scene_max := Vector3(-1e9, -1e9, -1e9)
-	for m in all_meshes:
-		var aabb: AABB = m.get_aabb()
-		var gp: AABB = m.global_transform * aabb
-		var corner_min: Vector3 = gp.position
-		var corner_max: Vector3 = gp.position + gp.size
-		scene_min = Vector3(min(scene_min.x, corner_min.x), min(scene_min.y, corner_min.y), min(scene_min.z, corner_min.z))
-		scene_max = Vector3(max(scene_max.x, corner_max.x), max(scene_max.y, corner_max.y), max(scene_max.z, corner_max.z))
-	print("DIAG scene_bounds min=%s max=%s" % [str(scene_min), str(scene_max)])
-	for pose in _poses.keys():
-		var p: Dictionary = _poses[pose]
-		print("DIAG pose=%s cam_pos=%s look=%s" % [pose, str(p["pos"]), str(p["look"])])
 
 
 func _collect_meshes(node: Node) -> Array:
