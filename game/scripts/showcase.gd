@@ -79,13 +79,14 @@ func _collect_meshes(node: Node) -> Array:
 ## renderer reliably renders mesh geometry but can drop Environment sky
 ## backgrounds in a windowed capture.
 func _build_environment() -> void:
-	# Scene-level ambient light: the Compatibility renderer does not reliably
-	# apply WorldEnvironment ambient lighting in a windowed capture, so we
-	# use a real AmbientLight3D node (a regular scene node it handles fine).
-	var ambient := AmbientLight3D.new()
-	ambient.light_color = PALETTE.cream_paper
-	ambient.light_energy = 1.2
-	add_child(ambient)
+	# Fill light: the Compatibility renderer does not reliably apply
+	# WorldEnvironment ambient lighting in a windowed capture, so a second
+	# DirectionalLight3D from the opposite side provides base illumination.
+	var fill := DirectionalLight3D.new()
+	fill.light_color = PALETTE.cream_paper
+	fill.light_energy = 0.8
+	fill.rotation = Vector3(deg_to_rad(-40.0), deg_to_rad(145.0), deg_to_rad(0.0))
+	add_child(fill)
 
 	# Set the viewport clear color to a warm sky so the background shows even
 	# if the Environment background is not applied by the renderer.
