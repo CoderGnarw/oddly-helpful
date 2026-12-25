@@ -108,6 +108,7 @@ func _run_smoke_test() -> void:
 	print("SMOKE_DIAG script=", player.get_script())
 	print("SMOKE_DIAG has_tool_display=", player.has_method("tool_display_text"), " backpack=", player.get("backpack"))
 	print("SMOKE_DIAG counts holdables=", holdables_by_id.size(), " repairs=", repair_by_id.size(), " hud_script=", hud.get_script())
+	print("SMOKE_DIAG hud_has=", hud.has_method("set_tool_text"), " player_base=", player.get_script().get_instance_base_type())
 	await get_tree().create_timer(1.5).timeout
 	print("SMOKE_TEST_PASS version=%s holdables=%d repairs=%d" % [
 		GameConfig.version, holdables_by_id.size(), repair_by_id.size()
