@@ -79,6 +79,20 @@ func _collect_meshes(node: Node) -> Array:
 ## renderer reliably renders mesh geometry but can drop Environment sky
 ## backgrounds in a windowed capture.
 func _build_environment() -> void:
+	# Scene-level ambient light: the Compatibility renderer does not reliably
+	# apply WorldEnvironment ambient lighting in a windowed capture, so we
+	# use a real AmbientLight3D node (a regular scene node it handles fine).
+	var ambient := AmbientLight3D.new()
+	ambient.light_color = PALETTE.cream_paper
+	ambient.light_energy = 1.2
+	add_child(ambient)
+
+	# Set the viewport clear color to a warm sky so the background shows even
+	# if the Environment background is not applied by the renderer.
+	get_viewport().clear_color = PALETTE.soft_sky
+
+	# Environment for tonemapping, glow and fog (best-effort; the Compatibility
+	# renderer may or may not apply these, but they don't hurt).
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = PALETTE.soft_sky
@@ -103,7 +117,7 @@ func _build_environment() -> void:
 	# Warm late-afternoon sun: honey tint, low angle for long soft shadows.
 	var sun := DirectionalLight3D.new()
 	sun.light_color = PALETTE.honey_light
-	sun.light_energy = 1.5
+	sun.light_energy = 2.0
 	sun.rotation = Vector3(deg_to_rad(48.0), deg_to_rad(-35.0), deg_to_rad(0.0))
 	sun.shadow_enabled = true
 	add_child(sun)
@@ -112,7 +126,7 @@ func _build_environment() -> void:
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(WORKSHOP_X, 4.0, -1.5)
 	lamp.light_color = PALETTE.butter_yellow
-	lamp.light_energy = 3.0
+	lamp.light_energy = 4.0
 	lamp.omni_range = 8.0
 	lamp.omni_attenuation = 1.0
 	add_child(lamp)
