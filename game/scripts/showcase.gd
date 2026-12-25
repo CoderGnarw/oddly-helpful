@@ -76,8 +76,8 @@ func _build_environment() -> void:
 
 	# Warm late-afternoon sun: honey tint, low angle for long soft shadows.
 	var sun := DirectionalLight3D.new()
-	sun.color = PALETTE.honey_light
-	sun.energy = 1.1
+	sun.light_color = PALETTE.honey_light
+	sun.light_energy = 1.1
 	sun.rotation = Vector3(deg_to_rad(48.0), deg_to_rad(-35.0), deg_to_rad(0.0))
 	sun.shadow_enabled = true
 	sun.directional_shadow_distance = 60.0
@@ -86,8 +86,8 @@ func _build_environment() -> void:
 	# A warm lamp glow for the workshop corner.
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(WORKSHOP_X, 4.0, -1.5)
-	lamp.color = PALETTE.butter_yellow
-	lamp.energy = 2.0
+	lamp.light_color = PALETTE.butter_yellow
+	lamp.light_energy = 2.0
 	lamp.omni_range = 8.0
 	lamp.omni_attenuation = 1.0
 	add_child(lamp)

@@ -129,7 +129,9 @@ jobs:
           }
           git commit -m "Render Task 2 restyled sample screenshots (CI)"
           if ($env:GITHUB_HEAD_REF) {
-            git push origin "$env:GITHUB_HEAD_REF" 2>&1 | ForEach-Object { Write-Host "::error::COMMITPUSH $_" }
+            # Detached HEAD after reset --hard: push HEAD explicitly to the
+            # PR head branch ref (no local branch of that name exists).
+            git push origin "HEAD:refs/heads/$env:GITHUB_HEAD_REF" 2>&1 | ForEach-Object { Write-Host "::error::COMMITPUSH $_" }
           } else {
             git push 2>&1 | ForEach-Object { Write-Host "::error::COMMITPUSH $_" }
           }
