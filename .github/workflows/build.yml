@@ -183,6 +183,16 @@ jobs:
           $collected = Get-ChildItem "$env:GITHUB_WORKSPACE\portable-build" -File
           $collected | ForEach-Object { Write-Host "collected $($_.Name) $($_.Length) bytes" }
           if (-not $collected) { throw "portable-build ended up empty" }
+      - name: Zip portable build
+        id: zip
+        shell: pwsh
+        run: |
+          $short = $env:GITHUB_SHA.Substring(0,7)
+          $zip = "$env:GITHUB_WORKSPACE\\OddlyHelpful-windows-portable-$short.zip"
+          Compress-Archive -Path "$env:GITHUB_WORKSPACE\\portable-build\\*" -DestinationPath $zip -Force
+          if (-not (Test-Path $zip)) { throw "zip produced no file" }
+          "zip=$zip" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Get-Item $zip | ForEach-Object { Write-Host "zipped $($_.Name) $($_.Length) bytes" }
       - name: Upload portable build artifact
         uses: actions/upload-artifact@v7
         with:
@@ -190,3 +200,26 @@ jobs:
           path: ${{ github.workspace }}/portable-build
           include-hidden-files: true
           if-no-files-found: error
+      - name: Publish portable build release
+        # Attach the portable Windows build to a GitHub Release so the PR has a
+        # stable, direct download link for the look-gate local-run proof. The
+        # release is tagged portable-<sha> (one per build) and reused on
+        # rebuilds of the same commit via --clobber.
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $short = $env:GITHUB_SHA.Substring(0,7)
+          $tag = "portable-$short"
+          $zip = "$env:GITHUB_WORKSPACE\\OddlyHelpful-windows-portable-$short.zip"
+          if (-not (Test-Path $zip)) { throw "zip not found: $zip" }
+          $notes = "Portable Windows build for commit $env:GITHUB_SHA. Extract and run OddlyHelpful.exe - no install required. This is the look-gate proof-parity artifact: run it on a real PC to verify materials, lighting, and palette in the actual game."
+          gh release view $tag --json tagName > $null 2>&1
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag --clobber $zip
+            Write-Host "Updated release $tag"
+          } else {
+            gh release create $tag --title "Portable build $short" --notes $notes --target $env:GITHUB_SHA --upload-file $zip
+            Write-Host "Created release $tag"
+          }
