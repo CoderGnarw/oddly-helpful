@@ -71,7 +71,7 @@ jobs:
           $diag = Get-Content $out -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SMOKE' }
           Write-Host "::error::SMOKEOUT $($diag -join ' | ')"
           $errs = Get-Content $err -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SCRIPT ERROR|Parse Error|at: GDScript|Failed to load' } | Select-Object -Unique
-          Write-Host "::error::SMOKEERRSUMMARY $($errs -join ' | ')"
+          if ($errs) { Write-Host "::error::SMOKEERRSUMMARY $($errs -join ' | ')" }
           if (-not $finished) { exit 124 }
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
           $txt = Get-Content $out -Raw -ErrorAction SilentlyContinue
