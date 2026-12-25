@@ -100,6 +100,10 @@ jobs:
           $renderErrs = Get-Content $err -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SCRIPT ERROR|Parse Error|at: GDScript|Failed to load|empty image' } | Select-Object -Unique
           if ($renderErrs) { Write-Host "::error::RENDERERR $($renderErrs -join ' | ')" }
           Get-Content $out -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SCREENSHOT' } | ForEach-Object { Write-Host $_ }
+          # Persist diagnostics to the screenshots dir so they are committed to
+          # the branch and retrievable via the contents API (job logs live on a
+          # host-blocked blob store and cannot be read back).
+          Get-Content $out -ErrorAction SilentlyContinue | Where-Object { $_ -match '^DIAG' } | Set-Content -Path "$shots/render.log" -Encoding utf8
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
           $shotFiles = Get-ChildItem $shots -Filter *.png -ErrorAction SilentlyContinue
           if (-not $shotFiles) { throw "Render produced no screenshot PNGs" }

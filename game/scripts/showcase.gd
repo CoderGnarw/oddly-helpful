@@ -40,6 +40,30 @@ func _ready() -> void:
 	_build_workshop_corner()
 	_build_character()
 	_setup_camera()
+	_diag_build()
+
+
+## Diagnostics for the render harness: report what actually loaded, how big
+## each placed subject is, and where the camera ends up. Surfaced via the
+## render step so a mis-scaled or missing subject is visible without a GPU.
+func _diag_build() -> void:
+	var total := 0
+	var meshes := 0
+	var i := 0
+	for child in get_children():
+		if child is MeshInstance3D:
+			meshes += 1
+		total += 1
+		i += 1
+		var aabb := child.get_aabb()
+		print("DIAG node=%d type=%s pos=%s aabb_min=%s aabb_max=%s" % [
+			i, child.get_class(), str(child.global_position),
+			str(aabb.min), str(aabb.max)
+		])
+	print("DIAG children=%d mesh_instances=%d" % [total, meshes])
+	for pose in _poses.keys():
+		var p: Dictionary = _poses[pose]
+		print("DIAG pose=%s cam_pos=%s look=%s" % [pose, str(p["pos"]), str(p["look"])])
 
 
 ## Build the cozy WorldEnvironment: warm cream-horizon procedural sky, Filmic
