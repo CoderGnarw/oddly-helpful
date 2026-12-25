@@ -69,6 +69,7 @@ jobs:
           $finished = $p.WaitForExit(120000)
           if (-not $finished) { Write-Host "::error::SMOKE TIMEOUT 120s, killing process"; try { $p.Kill() } catch { Write-Host "::error::SMOKE kill failed" } }
           Get-Content $out -ErrorAction SilentlyContinue | Select-Object -Last 20 | ForEach-Object { Write-Host "::error::SMOKE $_" }
+          Get-Content $err -ErrorAction SilentlyContinue | Select-Object -First 40 | ForEach-Object { Write-Host "::error::SMOKEERR1 $_" }
           Get-Content $err -ErrorAction SilentlyContinue | Select-Object -Last 20 | ForEach-Object { Write-Host "::error::SMOKEERR $_" }
           if (-not $finished) { exit 124 }
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
@@ -80,7 +81,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "upload\OddlyHelpful" | Out-Null
           $out = "$env:RUNNER_TEMP\export-out.txt"
           $err = "$env:RUNNER_TEMP\export-err.txt"
-          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--export-release','Windows Desktop','upload/OddlyHelpful/OddlyHelpful.exe') -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--export-release','WindowsDesktop','upload/OddlyHelpful/OddlyHelpful.exe') -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
           Get-Content $out -ErrorAction SilentlyContinue | Select-Object -Last 6 | ForEach-Object { Write-Host "::error::EXPORT $_" }
           Get-Content $err -ErrorAction SilentlyContinue | Select-Object -Last 6 | ForEach-Object { Write-Host "::error::EXPORTERR $_" }
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
