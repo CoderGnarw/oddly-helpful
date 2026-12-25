@@ -63,7 +63,7 @@ jobs:
           $out = "$env:RUNNER_TEMP\\import-out.txt"
           $err = "$env:RUNNER_TEMP\\import-err.txt"
           $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--import') -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
-          $importErrs = Get-Content $err -ErrorAction SilentlyContinue | Where-Object { $_ -match 'ERROR|Parse Error|Failed to import|SCRIPT ERROR|Could not load' } | Select-Object -Unique
+          $importErrs = Get-Content $err -ErrorAction SilentlyContinue | Where-Object { $_ -match 'Failed to import|Failed to load|Parse Error|SCRIPT ERROR|Could not parse|Could not resolve|Invalid resource|Could not load' } | Select-Object -Unique
           if ($importErrs) {
             Write-Host "::error::IMPORTERR $($importErrs -join ' | ')"
             exit 1
