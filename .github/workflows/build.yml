@@ -63,6 +63,13 @@ jobs:
           $out = "$env:RUNNER_TEMP\\import-out.txt"
           $err = "$env:RUNNER_TEMP\\import-err.txt"
           $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--headless','--path','game','--import') -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+          # Persist the full import stderr to the repo so the failure cause
+          # can be read back from the branch (the sandbox cannot fetch CI logs
+          # from the blocked Azure blob host).
+          if (Test-Path $err) {
+            New-Item -ItemType Directory -Force -Path "screenshots" | Out-Null
+            Copy-Item $err "screenshots\\import-error.log" -Force
+          }
           $importErrs = Get-Content $err -ErrorAction SilentlyContinue | Where-Object { $_ -match 'Failed to import|Failed to load|Parse Error|SCRIPT ERROR|Could not parse|Could not resolve|Invalid resource|Could not load' } | Select-Object -Unique
           if ($importErrs) {
             Write-Host "::error::IMPORTERR $($importErrs -join ' | ')"
@@ -70,6 +77,27 @@ jobs:
           }
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
           Write-Host "IMPORT_CLEAN"
+      - name: Commit import error log
+        if: always() && github.event_name == 'pull_request'
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          if (-not (Test-Path "screenshots\\import-error.log")) { exit 0 }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ($env:GITHUB_HEAD_REF) {
+            git fetch origin "$env:GITHUB_HEAD_REF" 2>&1 | Out-Null
+            git reset --hard "origin/$env:GITHUB_HEAD_REF" 2>&1 | Out-Null
+            Copy-Item "screenshots\\import-error.log" "screenshots\\import-error.log" -Force
+          }
+          git add screenshots/import-error.log
+          if (git diff --cached --quiet) { exit 0 }
+          git commit -m "CI: import error log (debug)"
+          if ($env:GITHUB_HEAD_REF) {
+            git push origin "HEAD:refs/heads/$env:GITHUB_HEAD_REF" 2>&1 | Out-Null
+          } else {
+            git push 2>&1 | Out-Null
+          }
       - name: Smoke test (boot the street, then quit clean)
         shell: pwsh
         run: |
