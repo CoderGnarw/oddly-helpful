@@ -94,7 +94,7 @@ func _build_ui() -> void:
 	box.add_theme_constant_override("separation", 4)
 	panel.add_child(box)
 	var title_label := Label.new()
-	title_label.text = Strings.t("showcase_title")
+	title_label.text = "Art Showcase - Look Proof"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.add_theme_font_size_override("font_size", 22)
 	title_label.add_theme_color_override("font_color", Color(0.365, 0.251, 0.216, 1.0))
@@ -107,7 +107,7 @@ func _build_ui() -> void:
 	_view_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_view_label)
 	var hint_label := Label.new()
-	hint_label.text = Strings.t("showcase_hint")
+	hint_label.text = "Press 1-5 to switch views, Esc to return to title."
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.add_theme_font_size_override("font_size", 14)
 	hint_label.add_theme_color_override("font_color", Color(0.365, 0.251, 0.216, 1.0))
@@ -125,9 +125,15 @@ func _build_ui() -> void:
 func _update_ui() -> void:
 	if _view_label == null:
 		return
+	var view_labels := {
+		"house": "1 - House",
+		"street": "2 - Street Corner",
+		"workshop": "3 - Workshop Corner",
+		"character": "4 - Character",
+		"combined": "5 - Combined (all subjects)",
+	}
 	var view_key := str(_current_pose)
-	var view_text := Strings.t("showcase_view_" + view_key)
-	_view_label.text = view_text
+	_view_label.text = view_labels.get(view_key, view_key)
 
 
 ## Cycle to a pose by number key (1-5). Maps to the five proof subjects.
