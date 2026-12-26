@@ -242,3 +242,12 @@ opt_close=Close
 crash_title=Well, that was odd.
 crash_text=Oddly Helpful did not shut down cleanly last time, so this is a fresh start with your saves intact.\nIf it keeps happening, the log file beside your saves (oddly-helpful.log) is gold. Attach it to a GitHub Issues bug report.
 crash_close=Back to fixing
+
+showcase_button=Art Showcase (Look Proof)
+showcase_title=Art Showcase - Look Proof
+showcase_hint=Press 1-5 to switch views, Esc to return to title.
+showcase_view_house=1 - House
+showcase_view_street=2 - Street Corner
+showcase_view_workshop=3 - Workshop Corner
+showcase_view_character=4 - Character
+showcase_view_combined=5 - Combined (all subjects)

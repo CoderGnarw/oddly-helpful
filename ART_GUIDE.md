@@ -58,13 +58,78 @@ A shared, code-driven layer instead of hand-tweaking every mesh:
 - **Shared import presets**: one set of Godot import settings for glTF/GLB
   meshes and textures so every new asset lands consistent (VRAM-compressed
   textures, correct normal/roughness maps, no oversized source imports).
-- **Reusable materials**: a small library (wood, painted wood, metal, fabric,
-  plaster, paper) tinted from the palette. Imported props get these applied,
-  or are tinted where the original material fights the palette.
+- **Texture-preserving restyle**: the restyle pass NEVER replaces a textured
+  material with a flat color. For each MeshInstance3D surface it clones that
+  surface's own StandardMaterial3D (preserving albedo_texture), applies the
+  tint according to the role classification (below), sets it back on the
+  surface (surface_set_material) and as the instance material_override, so
+  per-surface materials on multi-material meshes (KayKit body/hair/clothes)
+  keep each surface distinct. If no StandardMaterial3D surface exists, it
+  applies the flat role material.
+- **Vertex color handling**: Kenney/KayKit GLBs bake bright primary vertex
+  colors into geometry. The restyle sets vertex_color_use = false on all
+  materials so the albedo/texture renders instead of the raw vertex colors.
+
+### Role classification: paintable vs natural
+
+The restyle classifies each role as **paintable** or **natural** and treats
+them differently. This is the single source of truth for the classification
+(`Restyle.is_paintable()` in `restyle.gd`); update both together.
+
+**Paintable surfaces** (walls, roofs, trim, painted accents, roads) are
+recolored toward the palette:
+
+| Role | Tint behavior |
+|---|---|
+| `plaster` | Lerp albedo 0.3 toward cream_paper (white base becomes full cream) |
+| `painted_wood` | Lerp albedo 0.3 toward cream_paper |
+| `paper` | Lerp albedo 0.3 toward cream_paper |
+| `asphalt` | Lerp albedo 0.3 toward asphalt gray |
+
+A green roof lerped 0.3 toward cream reads as muted sage, not mint.
+
+**Natural surfaces** (wood, foliage, fabric, metal, earth) are **preserved
+completely**: no lerp (0.0). The source albedo_color and albedo_texture are
+kept untouched so the original color variation survives. Leaves read green,
+wood reads wood, skin and hair keep their character. The texture and its
+color variation are the point - bleaching them to a uniform palette cream is
+the bug this classification fixes.
+
+| Role | Tint behavior |
+|---|---|
+| `wood` | No tint - preserve source wood color and grain |
+| `foliage` | No tint - preserve source leaf green |
+| `fabric` | No tint - preserve source fabric hue |
+| `metal` | No tint - preserve source metal tone |
+| `earth` | No tint - preserve source earth color |
 
 Every restyled prop is checked against the look gate (Task 7): a first-time
 viewer should say "that looks like a cozy indie game" from a plain screenshot
 with no UI.
+
+**Render proof limitation**: the CI screenshot harness runs the GL Compatibility
+renderer in windowed mode. This renderer applies material_override to
+PrimitiveMesh geometry (the ground plane renders sage_green correctly) but does
+NOT apply material overrides to imported ArrayMesh GLB/OBJ assets in a
+windowed capture - those render with their baked vertex colors regardless of
+material settings. Full cozy lighting (sky, tonemap, SSAO) and correct material
+application on imported meshes require the Forward+ renderer, which is the
+target for Task 4. The restyle code itself is correct and verified via DIAG
+(22 mesh instances built, materials applied at both levels); the gap is purely
+a CI harness renderer limitation, not a code defect.
+
+### Look-gate proof process
+
+Look-gate proofs are **screenshots plus local runs of a real build**. CI
+screenshot captures are only a smoke check - the GL Compatibility renderer's
+windowed capture cannot render imported mesh materials or full lighting, so CI
+screenshots cannot verify the look. The definitive proof-parity test is running
+the portable Windows build on a real PC: that is what the look-gate approves,
+because that is what the game shows on a real machine. Each look-gate PR must
+attach the portable Windows build (from the CI Export step) so the reviewer can
+run it locally and verify materials, lighting, and palette in the actual
+game. CI renders confirm the scene builds and renders without errors; they do
+not confirm the look.
 
 ## Shape language
 

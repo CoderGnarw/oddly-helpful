@@ -20,6 +20,7 @@ signal card_next_pressed
 signal card_close_pressed
 signal options_changed
 signal rebind_changed(action: String, code: int)
+signal showcase_pressed
 
 const PAPER := Color(1.0, 0.953, 0.878, 0.96)
 const PAPER_SOFT := Color(1.0, 0.953, 0.878, 0.88)
@@ -48,6 +49,7 @@ var tool_panel: PanelContainer
 
 var title_panel: ColorRect
 var title_version_label: Label
+var showcase_button_ref: Control
 var notebook_panel: PanelContainer
 var notebook_body: Label
 var notebook_hints: Label
@@ -422,7 +424,18 @@ func _build_title() -> void:
 		slot_button.pressed.connect(_emit_load_slot.bind("slot%d" % i))
 	var quit_button := _button(box, Strings.t("title_quit"))
 	quit_button.pressed.connect(func() -> void: quit_pressed.emit())
+	var showcase_button := _button(box, Strings.t("showcase_button"))
+	showcase_button.pressed.connect(func() -> void: showcase_pressed.emit())
+	showcase_button_ref = showcase_button
 	title_status_label = _label(box, Strings.t("title_hint"), 15, HORIZONTAL_ALIGNMENT_CENTER, true)
+
+
+## Hide or show the Art Showcase proof-harness button on the title screen.
+## Used by the SHOWCASE_DEBUG_ENABLED flag: once all look gates pass, the
+## button is hidden from the shipped build (the scene stays for debugging).
+func set_showcase_visible(visible: bool) -> void:
+	if showcase_button_ref != null:
+		showcase_button_ref.visible = visible
 
 
 func _build_crash_dialog() -> void:

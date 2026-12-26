@@ -64,7 +64,8 @@ verification is auditable without leaving the repo.
 
 | Asset | Source | Author | License | Used for |
 |---|---|---|---|---|
-| Adventurer character GLB variants | KayKit Character Pack Adventures 1.0 | Kay Lousberg | CC0 | Collector and townsfolk animated characters (Task 5) |
+| `Barbarian.glb`, `Knight.glb`, `Mage.glb`, `Rogue.glb`, `Rogue_Hooded.glb` (+ texture PNGs) | KayKit Character Pack Adventures 1.0 | Kay Lousberg | CC0 | Collector and townsfolk characters (Task 2 showcase, Task 5) |
+| `kaykit_adventures_LICENSE.txt` | KayKit Character Pack Adventures 1.0 | Kay Lousberg | CC0 | License text vendored in `game/assets/LICENSES/` |
 
 ## Audio (Kenney, via kenney.nl mirror, CC0)
 
@@ -101,14 +102,21 @@ These replace the synthesized placeholders for foley, UI and music.
 | `game/assets/audio/ui_click.wav`, `ui_open.wav` | Project synthesized | Oddly Helpful Project | Project asset terms | Notebook, job board, cards |
 | `game/assets/audio/music_loop.wav` | Project synthesized chord loop | Oddly Helpful Project | Project asset terms | Calm street and workshop bed (replaced by Kenney music in Task 6) |
 
+## Textures (Poly Haven, ambientCG) - OPTIONAL, host-blocked
+
+These CC0 texture sources need host access (`dl.polyhaven.org`,
+`data.ambientcg.com`) that is not reachable from the build sandbox. They are
+**optional**: palette tinting via the restyle layer carries the look for now.
+They will be imported when host access is available, and each will get its
+row here and a CREDITS.md entry in the same commit.
+
+| Source | License | Planned use | Status |
+|---|---|---|---|
+| Poly Haven HDRIs and tileable textures | CC0 | Sky/lighting reference, wood and plaster textures (Task 4) | Optional - host blocked |
+| ambientCG tileable PBR textures | CC0 | Flooring, wallpaper, asphalt, brick (Task 2/4) | Optional - host blocked |
+
 ## Planned but not yet imported
 
 | Source | License to verify on import | Planned use |
 |---|---|---|
-| Poly Haven HDRIs and tileable textures | CC0 | Sky/lighting reference, wood and plaster textures (Task 2/4) |
-| ambientCG tileable PBR textures | CC0 | Flooring, wallpaper, asphalt, brick (Task 2/4) |
 | Kenney modular/building kit (GLB) | CC0 | Additional structures if the street needs more variety (Task 3) |
-
-Texture sources (Poly Haven, ambientCG) still require host access to download.
-When they land, their rows are added here and summarized in CREDITS.md in
-the same commit.

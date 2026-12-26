@@ -54,6 +54,34 @@ var previous_unclean_shutdown: bool = false
 var settings: Dictionary = {}
 var _loading_settings: bool = false
 
+# Task 3: shared palette and scale table for dressing the real game world.
+# The palette is the single source of truth (ART_GUIDE.md); every placed
+# asset is restyled through Restyle.restyle_tree() toward these swatches.
+var PALETTE: Palette = Palette.new()
+
+# Debug flag for the Art Showcase proof harness. When true (default), the
+# "Art Showcase (Look Proof)" button is visible on the title screen. Once
+# all look gates pass (Task 3 approved), set this to false to hide the
+# button from the shipped build. The showcase scene itself stays in the
+# build for debugging but is not reachable from the UI when hidden.
+const SHOWCASE_DEBUG_ENABLED := true
+
+## Scale table: calibrated in real-world metres (same calibration as the
+## showcase SCALE_TABLE). Each scale is derived from the asset's native
+## size (measured from its AABB at scale 1.0) to hit the target size.
+const SCALE_TABLE := {
+	"house": Vector3(6.0, 6.0, 6.0),
+	"street": Vector3(1.0, 1.0, 1.0),
+	"lamp": Vector3(3.2, 3.2, 3.2),
+	"tree": Vector3(1.0, 1.0, 1.0),
+	"bench": Vector3(1.5, 1.5, 1.5),
+	"fence": Vector3(1.5, 1.5, 1.5),
+	"planter": Vector3(1.5, 1.5, 1.5),
+	"bush": Vector3(1.0, 1.0, 1.0),
+	"furniture": Vector3(1.5, 1.5, 1.5),
+	"character": Vector3(0.7, 0.7, 0.7),
+}
+
 var dialogue_lines: Array = []
 var dialogue_index: int = 0
 var dialogue_name_text: String = ""
@@ -86,6 +114,10 @@ func _ready() -> void:
 	_connect_signals()
 	_apply_settings_to_systems()
 	hud.call("set_version_text", GameConfig.version)
+	# Hide the Art Showcase proof button if the debug flag is off (all
+	# look gates passed). The scene stays in the build for debugging.
+	if not SHOWCASE_DEBUG_ENABLED:
+		hud.call("set_showcase_visible", false)
 	if previous_unclean_shutdown and not _is_smoke_test():
 		hud.call("show_crash_dialog")
 	_refresh_all_hud()
@@ -247,13 +279,34 @@ func _log_line(message: String) -> void:
 # ------------------------------------------------------------ environment
 
 func _build_environment() -> void:
+	# Cozy lighting recipe (matches the showcase): warm cream-horizon
+	# procedural sky, Filmic tonemap, soft glow, warm low-density fog,
+	# warm sky ambient. This is the configuration that produces lit,
+	# cozy renders in the Compatibility renderer.
 	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.78, 0.86, 0.87, 1.0)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(1.0, 0.92, 0.80, 1.0)
-	environment.ambient_light_energy = 0.85
-	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = PALETTE.soft_sky
+	sky_mat.sky_horizon_color = PALETTE.honey_light
+	sky_mat.ground_horizon_color = PALETTE.warm_wood
+	sky_mat.ground_bottom_color = PALETTE.ink_brown
+	sky_mat.sun_angle_max = 1.05
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_energy = 0.75
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.0
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.3
+	environment.glow_strength = 0.8
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	environment.glow_hdr_threshold = 1.0
+	environment.fog_enabled = true
+	environment.fog_light_color = PALETTE.honey_light
+	environment.fog_light_energy = 0.6
+	environment.fog_density = 0.004
 	var world_env := WorldEnvironment.new()
 	world_env.environment = environment
 	add_child(world_env)
@@ -261,12 +314,20 @@ func _build_environment() -> void:
 	sun_light = DirectionalLight3D.new()
 	sun_light.name = "Sun"
 	sun_light.rotation_degrees = Vector3(-50, -38, 0)
-	sun_light.light_color = WorldBuilder.HONEY
-	sun_light.light_energy = 1.15
+	sun_light.light_color = PALETTE.honey_light
+	sun_light.light_energy = 1.5
 	sun_light.shadow_enabled = true
 	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun_light.directional_shadow_max_distance = 80.0
 	add_child(sun_light)
+
+	# Warm workshop lamp glow for the interior.
+	var lamp_glow := OmniLight3D.new()
+	lamp_glow.position = Vector3(0, 2.9, 7)
+	lamp_glow.light_color = PALETTE.butter_yellow
+	lamp_glow.light_energy = 0.9
+	lamp_glow.omni_range = 7.0
+	add_child(lamp_glow)
 
 
 func _interactable(body: StaticBody3D, kind: String) -> StaticBody3D:
@@ -281,6 +342,36 @@ func _box(name_text: String, size: Vector3, pos: Vector3, color: Color, rot_y: f
 	return WorldBuilder.add_static_box(self, name_text, size, pos, color, rot_y)
 
 
+## Task 3: place a real imported asset (GLB PackedScene or OBJ Mesh),
+## restyle it toward the palette, and return the placed node. Used to
+## replace graybox visual meshes with dressed assets while keeping the
+## collision bodies (built separately) that define the playable space.
+## Returns null if the asset is missing or unsupported.
+func _dress_asset(path: String, pos: Vector3, scale: Vector3, role: String, rot_y: float = 0.0) -> Node3D:
+	var res := load(path)
+	if res == null:
+		push_warning("Dress: asset missing at " + path)
+		return null
+	var inst: Node3D
+	if res is PackedScene:
+		inst = (res as PackedScene).instantiate() as Node3D
+	elif res is Mesh:
+		inst = MeshInstance3D.new()
+		(inst as MeshInstance3D).mesh = res as Mesh
+	else:
+		push_warning("Dress: unsupported asset type at " + path)
+		return null
+	if inst == null:
+		push_warning("Dress: asset did not instantiate at " + path)
+		return null
+	inst.position = pos
+	inst.scale = scale
+	inst.rotation.y = rot_y
+	add_child(inst)
+	Restyle.restyle_tree(inst, PALETTE, role)
+	return inst
+
+
 # ------------------------------------------------------------- the street
 
 func _build_street_scene() -> void:
@@ -289,15 +380,29 @@ func _build_street_scene() -> void:
 	_box("Street", Vector3(46, 0.06, 6.5), Vector3(0, 0.0, -1.5), Color(0.78, 0.70, 0.62, 1.0))
 	_box("SidewalkNorth", Vector3(46, 0.1, 1.6), Vector3(0, 0.02, -5.4), Color(0.92, 0.87, 0.76, 1.0))
 	_box("SidewalkSouth", Vector3(46, 0.1, 1.6), Vector3(0, 0.02, 2.4), Color(0.92, 0.87, 0.76, 1.0))
+	# Real road tile dresses the street strip (asphalt role).
+	_dress_asset("res://assets/models/quaternius/street/Street_Straight.obj", Vector3(0, 0.03, -1.5), SCALE_TABLE["street"], "asphalt", 0.0)
 	# Curb ramps (the step-over made visible): at both door crossings.
 	for cross_x in [-0.0, 7.0]:
 		var ramp := _box("CurbRamp", Vector3(1.8, 0.07, 0.9), Vector3(cross_x, 0.05, 1.75), WorldBuilder.WOOD)
 		ramp.rotation.x = deg_to_rad(-9.0)
 	# Garden beds and a low fence along the south side.
 	_box("GardenBed", Vector3(7, 0.18, 1.1), Vector3(-4.5, 0.06, 3.4), Color(0.62, 0.50, 0.38, 1.0))
-	for i in range(9):
-		WorldBuilder.add_box_mesh(self, Vector3(0.09, 0.62, 0.05), Vector3(-7.6 + float(i) * 0.8, 0.4, 2.95), WorldBuilder.CREAM)
-		WorldBuilder.add_sphere_mesh(self, Vector3(-7.6 + float(i) * 0.8, 0.72, 2.95), 0.07, WorldBuilder.ROSE if i % 2 == 0 else WorldBuilder.BUTTER)
+	# Real flower clumps dress the garden bed (paintable paper role).
+	for i in range(4):
+		_dress_asset("res://assets/models/quaternius/nature/Flower_1_Clump.obj", Vector3(-6.8 + float(i) * 1.6, 0.18, 3.4), SCALE_TABLE["bush"], "paper", float(i) * 0.3)
+	# Dressed street furniture: benches along the sidewalk.
+	_dress_asset("res://assets/models/kenney/street/bench.glb", Vector3(-2.0, 0, 2.95), SCALE_TABLE["bench"], "wood", 0.0)
+	_dress_asset("res://assets/models/kenney/street/bench.glb", Vector3(4.0, 0, 2.95), SCALE_TABLE["bench"], "wood", PI)
+	# Low fence along the south sidewalk edge.
+	_dress_asset("res://assets/models/kenney/street/fence-low.glb", Vector3(-6.0, 0, 3.2), SCALE_TABLE["fence"], "wood", 0.0)
+	_dress_asset("res://assets/models/kenney/street/fence-low.glb", Vector3(2.0, 0, 3.2), SCALE_TABLE["fence"], "wood", 0.0)
+	# Planters with foliage for street corner warmth.
+	_dress_asset("res://assets/models/kenney/street/planter.glb", Vector3(-8.0, 0, 2.95), SCALE_TABLE["planter"], "earth", 0.0)
+	_dress_asset("res://assets/models/kenney/street/planter.glb", Vector3(10.0, 0, 2.95), SCALE_TABLE["planter"], "earth", 0.0)
+	# Bushes for soft street edge detail.
+	_dress_asset("res://assets/models/quaternius/nature/Bush_Small.obj", Vector3(-10.0, 0, -4.0), SCALE_TABLE["bush"], "foliage", 0.0)
+	_dress_asset("res://assets/models/quaternius/nature/Bush_Small.obj", Vector3(12.5, 0, -4.0), SCALE_TABLE["bush"], "foliage", 0.0)
 	_build_tree(Vector3(-9, 0, -5.8))
 	_build_tree(Vector3(14.5, 0, -5.8))
 	_build_tree(Vector3(-6.5, 0, 4.6))
@@ -316,28 +421,28 @@ func _build_tree(pos: Vector3) -> void:
 	var tree := Node3D.new()
 	tree.position = pos
 	add_child(tree)
+	# Collision stays as the graybox capsule (defines walkable space).
 	var trunk := StaticBody3D.new()
 	trunk.collision_layer = 1
 	trunk.collision_mask = 0
 	tree.add_child(trunk)
 	WorldBuilder.add_collision(trunk, WorldBuilder.capsule_shape(0.28, 2.4), Vector3(0, 1.2, 0))
-	WorldBuilder.add_cylinder_mesh(tree, Vector3(0, 1.2, 0), 0.24, 2.4, WorldBuilder.WOOD_DARK)
-	WorldBuilder.add_sphere_mesh(tree, Vector3(0, 3.1, 0), 1.25, WorldBuilder.SAGE)
-	WorldBuilder.add_sphere_mesh(tree, Vector3(0.8, 2.6, 0.3), 0.85, Color(0.55, 0.68, 0.52, 1.0))
-	WorldBuilder.add_sphere_mesh(tree, Vector3(-0.7, 2.7, -0.2), 0.8, Color(0.66, 0.78, 0.60, 1.0))
+	# Real dressed tree asset replaces the graybox cylinder/sphere visuals.
+	_dress_asset("res://assets/models/quaternius/nature/BirchTree_1.obj", Vector3.ZERO, SCALE_TABLE["tree"], "foliage", 0.0)
 
 
 func _build_lamp(pos: Vector3) -> void:
 	var lamp := Node3D.new()
 	lamp.position = pos
 	add_child(lamp)
+	# Collision capsule stays (player cannot walk through the post).
 	var post := StaticBody3D.new()
 	post.collision_layer = 1
 	post.collision_mask = 0
 	lamp.add_child(post)
 	WorldBuilder.add_collision(post, WorldBuilder.capsule_shape(0.12, 3.0), Vector3(0, 1.5, 0))
-	WorldBuilder.add_cylinder_mesh(lamp, Vector3(0, 1.5, 0), 0.07, 3.0, WorldBuilder.INK)
-	WorldBuilder.add_sphere_mesh(lamp, Vector3(0, 3.1, 0), 0.22, WorldBuilder.HONEY)
+	# Real dressed streetlight asset replaces the graybox cylinder/sphere.
+	_dress_asset("res://assets/models/quaternius/street/Streetlight_Single.obj", Vector3.ZERO, SCALE_TABLE["lamp"], "metal", 0.0)
 	var glow := OmniLight3D.new()
 	glow.position = Vector3(0, 3.1, 0)
 	glow.light_color = WorldBuilder.HONEY
@@ -376,14 +481,8 @@ func _build_workshop() -> void:
 		WorldBuilder.add_box_mesh(self, Vector3(0.22, 0.26, 8), Vector3(beam_x, 3.45, 7), WorldBuilder.WOOD_DARK)
 	WorldBuilder.add_box_mesh(self, Vector3(11.4, 0.14, 4.6), Vector3(0, 3.62, 8.9), WorldBuilder.TERRA)
 	WorldBuilder.add_label(self, Strings.t("sign_workshop"), Vector3(0, 3.05, 2.78), 0.0045, 72, WorldBuilder.TERRA, PI)
-	# Warm workshop lamp.
-	var lamp_glow := OmniLight3D.new()
-	lamp_glow.position = Vector3(0, 2.9, 7)
-	lamp_glow.light_color = WorldBuilder.HONEY
-	lamp_glow.light_energy = 0.9
-	lamp_glow.omni_range = 7.0
-	add_child(lamp_glow)
-	WorldBuilder.add_sphere_mesh(self, Vector3(0, 3.05, 7), 0.16, WorldBuilder.HONEY)
+	# Warm workshop lamp glow ball (visual; the OmniLight is in _build_environment).
+	WorldBuilder.add_sphere_mesh(self, Vector3(0, 3.05, 7), 0.16, PALETTE.butter_yellow)
 	var dust := WorldBuilder.make_particles(self, Vector3(1.5, 2.2, 7.5), 22, 5.0, Color(1.0, 0.93, 0.75, 0.8), false)
 	dust.gravity = Vector3.ZERO
 	dust.initial_velocity_min = 0.03
@@ -421,20 +520,15 @@ func _build_job_board() -> void:
 
 
 func _build_workbench() -> void:
+	# Collision body stays; real Kenney workbench asset dresses the visual.
 	var top := _box("WorkbenchTop", Vector3(1.7, 0.14, 3.6), Vector3(4.55, 1.0, 8.2), WorldBuilder.WOOD_DARK)
-	for leg_pos in [Vector3(-0.7, -0.55, -1.6), Vector3(0.7, -0.55, -1.6), Vector3(-0.7, -0.55, 1.6), Vector3(0.7, -0.55, 1.6)]:
-		WorldBuilder.add_box_mesh(top, Vector3(0.12, 1.0, 0.12), leg_pos, WorldBuilder.WOOD)
-	# A parked mug is the cleanable in section below; bench jars dress it up.
-	for jar_i in range(3):
-		WorldBuilder.add_cylinder_mesh(top, Vector3(-0.5 + float(jar_i) * 0.45, 0.18, -1.35), 0.1, 0.26, [WorldBuilder.SAGE, WorldBuilder.BUTTER, WorldBuilder.ROSE][jar_i])
-	# Wall shelf with upright jars above the bench.
-	_box("BenchShelf", Vector3(0.5, 0.08, 3.0), Vector3(5.2, 2.1, 8.2), WorldBuilder.WOOD)
+	_dress_asset("res://assets/models/kenney/workshop/stoolbar.glb", Vector3(4.55, 1.0, 8.2), SCALE_TABLE["furniture"], "wood", 0.0)
 
 
 func _build_catalog_table() -> void:
+	# Collision body stays; real Kenney table dresses the visual.
 	var table := _box("CatalogTable", Vector3(1.5, 0.12, 1.3), Vector3(-4.4, 0.85, 4.6), WorldBuilder.WOOD)
-	for leg_pos in [Vector3(-0.6, -0.45, -0.5), Vector3(0.6, -0.45, -0.5), Vector3(-0.6, -0.45, 0.5), Vector3(0.6, -0.45, 0.5)]:
-		WorldBuilder.add_box_mesh(table, Vector3(0.1, 0.85, 0.1), leg_pos, WorldBuilder.WOOD_DARK)
+	_dress_asset("res://assets/models/kenney/workshop/table.glb", Vector3(-4.4, 0.85, 4.6), SCALE_TABLE["furniture"], "wood", 0.0)
 	var book := _interactable(_box("CatalogBook", Vector3(0.62, 0.09, 0.46), Vector3(-4.4, 0.96, 4.6), WorldBuilder.TERRA), "catalog")
 	book.rotation.z = deg_to_rad(6.0)
 	WorldBuilder.add_box_mesh(book, Vector3(0.54, 0.03, 0.38), Vector3(0, 0.05, 0), WorldBuilder.CREAM)
@@ -447,53 +541,48 @@ func _build_catalog_table() -> void:
 
 
 func _build_bunk() -> void:
+	# Collision body stays; real Kenney bookcase dresses the bunk area.
 	var frame := _interactable(_box("BunkFrame", Vector3(1.5, 0.5, 2.7), Vector3(-4.6, 0.42, 9.6), WorldBuilder.WOOD), "bunk")
-	WorldBuilder.add_box_mesh(frame, Vector3(1.34, 0.18, 2.5), Vector3(0, 0.3, 0), WorldBuilder.CREAM)
-	WorldBuilder.add_box_mesh(frame, Vector3(1.36, 0.1, 1.6), Vector3(0, 0.42, 0.4), WorldBuilder.SAGE)
-	WorldBuilder.add_box_mesh(frame, Vector3(1.0, 0.14, 0.55), Vector3(0, 0.44, -0.95), WorldBuilder.WHITE_SOFT)
-	WorldBuilder.add_box_mesh(frame, Vector3(1.5, 0.9, 0.1), Vector3(0, 0.55, -1.32), WorldBuilder.WOOD_DARK)
+	_dress_asset("res://assets/models/kenney/workshop/bookcaseclosed.glb", Vector3(-4.6, 0.42, 9.6), SCALE_TABLE["furniture"], "wood", 0.0)
 
 
 func _build_mug_table() -> void:
+	# Collision body stays; real Kenney table dresses the visual.
 	var table := _box("MugTable", Vector3(1.3, 0.1, 1.3), Vector3(-3.7, 0.8, 8.6), WorldBuilder.WOOD)
-	for leg_pos in [Vector3(-0.55, -0.42, -0.55), Vector3(0.55, -0.42, -0.55), Vector3(-0.55, -0.42, 0.55), Vector3(0.55, -0.42, 0.55)]:
-		WorldBuilder.add_box_mesh(table, Vector3(0.09, 0.8, 0.09), leg_pos, WorldBuilder.WOOD_DARK)
+	_dress_asset("res://assets/models/kenney/workshop/tableround.glb", Vector3(-3.7, 0.8, 8.6), SCALE_TABLE["furniture"], "wood", 0.0)
 	mug_cleanable = _make_mug_cleanable(Vector3(-3.7, 0.85, 8.6))
 
 
 func _build_workshop_decor() -> void:
+	# Workshop decor props: real Kenney assets replace graybox meshes.
+	# These are cosmetic unlocks (arrived_cosmetics), so they start invisible
+	# and become visible when purchased via the catalog.
 	var poster := Node3D.new()
 	poster.name = "DecorPoster"
 	poster.position = Vector3(5.3, 2.0, 7.0)
 	add_child(poster)
-	WorldBuilder.add_box_mesh(poster, Vector3(0.05, 1.15, 1.5), Vector3.ZERO, WorldBuilder.BUTTER)
-	WorldBuilder.add_sphere_mesh(poster, Vector3(-0.05, 0.05, 0), 0.24, WorldBuilder.CREAM, Vector3(0.4, 1.0, 1.2))
+	_dress_asset("res://assets/models/kenney/workshop/lampwall.glb", Vector3.ZERO, SCALE_TABLE["furniture"], "metal", 0.0)
 	decor_nodes["poster"] = poster
 
 	var plant := Node3D.new()
 	plant.name = "DecorPlant"
 	plant.position = Vector3(-4.4, 0.99, 4.05)
 	add_child(plant)
-	WorldBuilder.add_cylinder_mesh(plant, Vector3(0, 0.09, 0), 0.13, 0.18, WorldBuilder.TERRA)
-	WorldBuilder.add_sphere_mesh(plant, Vector3(0, 0.32, 0), 0.2, WorldBuilder.SAGE)
-	WorldBuilder.add_sphere_mesh(plant, Vector3(0.13, 0.26, 0.06), 0.13, Color(0.55, 0.68, 0.52, 1.0))
+	_dress_asset("res://assets/models/kenney/props/planter.glb", Vector3.ZERO, SCALE_TABLE["planter"], "earth", 0.0)
 	decor_nodes["plant"] = plant
 
 	var rug := Node3D.new()
 	rug.name = "DecorRug"
 	rug.position = Vector3(0, 0.135, 6.0)
 	add_child(rug)
-	WorldBuilder.add_box_mesh(rug, Vector3(3.2, 0.03, 2.1), Vector3.ZERO, WorldBuilder.ROSE)
-	WorldBuilder.add_box_mesh(rug, Vector3(2.5, 0.035, 1.5), Vector3(0, 0.005, 0), WorldBuilder.CREAM)
+	_dress_asset("res://assets/models/kenney/workshop/ruground.glb", Vector3.ZERO, SCALE_TABLE["furniture"], "fabric", 0.0)
 	decor_nodes["rug"] = rug
 
 	var kettle := Node3D.new()
 	kettle.name = "DecorKettle"
 	kettle.position = Vector3(4.55, 1.07, 9.4)
 	add_child(kettle)
-	WorldBuilder.add_cylinder_mesh(kettle, Vector3(0, 0.13, 0), 0.16, 0.26, WorldBuilder.SKY)
-	WorldBuilder.add_cylinder_mesh(kettle, Vector3(0.2, 0.18, 0), 0.035, 0.2, WorldBuilder.INK, Vector3(0, 0, deg_to_rad(-50)))
-	WorldBuilder.add_sphere_mesh(kettle, Vector3(0, 0.3, 0), 0.05, WorldBuilder.INK)
+	_dress_asset("res://assets/models/kenney/workshop/barrel.glb", Vector3.ZERO, SCALE_TABLE["furniture"], "wood", 0.0)
 	for node in decor_nodes.values():
 		(node as Node3D).visible = false
 
@@ -510,24 +599,21 @@ func _build_collector_place() -> void:
 
 
 func _build_house_and_facades() -> void:
+	# Herbert's house: collision body stays (defines the solid mass), real
+	# Kenney building asset dresses the visual facade.
 	var facade := _box("PinnHouse", Vector3(10, 3.9, 3.2), Vector3(1.5, 1.95, -10.2), WorldBuilder.CREAM)
-	WorldBuilder.add_box_mesh(facade, Vector3(1.1, 2.2, 0.1), Vector3(-1.5, -0.75, 1.65), WorldBuilder.SAGE)
-	for window_pos in [Vector3(-3.8, 0.5, 1.62), Vector3(0.8, 0.5, 1.62), Vector3(3.2, 0.5, 1.62), Vector3(-3.8, -1.1, 1.62), Vector3(3.2, -1.1, 1.62)]:
-		WorldBuilder.add_box_mesh(facade, Vector3(1.05, 1.2, 0.07), window_pos, WorldBuilder.SKY)
-		WorldBuilder.add_box_mesh(facade, Vector3(1.18, 0.09, 0.09), window_pos + Vector3(0, 0.66, 0.01), WorldBuilder.TERRA)
-	var roof_a := WorldBuilder.add_box_mesh(self, Vector3(10.8, 0.16, 2.7), Vector3(1.5, 4.55, -11.15), WorldBuilder.TERRA, Vector3(deg_to_rad(38), 0, 0))
-	roof_a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	WorldBuilder.add_box_mesh(self, Vector3(10.8, 0.16, 2.7), Vector3(1.5, 4.55, -9.25), WorldBuilder.TERRA, Vector3(deg_to_rad(-38), 0, 0))
+	_dress_asset("res://assets/models/kenney/street/building-type-a.glb", Vector3.ZERO, SCALE_TABLE["house"], "plaster", 0.0)
 	WorldBuilder.add_label(self, Strings.t("sign_herbert_house"), Vector3(1.5, 3.45, -8.55), 0.004, 60, WorldBuilder.TERRA, 0.0)
-	# Decorated non-enterable facades for street depth (T1).
-	for facade_data in [[-7.5, WorldBuilder.ROSE], [-14.5, WorldBuilder.SAGE], [17.0, WorldBuilder.BUTTER]]:
-		var fx := float(facade_data[0])
-		var fcolor: Color = facade_data[1]
-		var body := _box("Facade", Vector3(5.4, 3.6, 2.6), Vector3(fx, 1.8, -10.6), fcolor)
-		WorldBuilder.add_box_mesh(body, Vector3(1.1, 1.25, 0.07), Vector3(-1.2, 0.35, 1.33), WorldBuilder.SKY)
-		WorldBuilder.add_box_mesh(body, Vector3(1.1, 1.25, 0.07), Vector3(1.3, 0.35, 1.33), WorldBuilder.SKY)
-		WorldBuilder.add_box_mesh(body, Vector3(0.95, 2.0, 0.08), Vector3(0.1, -0.6, 1.33), WorldBuilder.WOOD_DARK)
-		WorldBuilder.add_box_mesh(self, Vector3(6.0, 0.15, 3.4), Vector3(fx, 3.95, -10.6), WorldBuilder.WOOD_DARK, Vector3(deg_to_rad(6), 0, 0))
+	# Decorated non-enterable facades for street depth (T1): real Kenney
+	# buildings replace the graybox boxes, collision stays.
+	var facade_assets := [
+		{"pos": Vector3(-7.5, 1.8, -10.6), "asset": "res://assets/models/kenney/street/building-type-c.glb", "rot": 0.0},
+		{"pos": Vector3(-14.5, 1.8, -10.6), "asset": "res://assets/models/kenney/street/building-type-e.glb", "rot": 0.0},
+		{"pos": Vector3(17.0, 1.8, -10.6), "asset": "res://assets/models/kenney/street/building-type-h.glb", "rot": 0.0},
+	]
+	for facade_data in facade_assets:
+		var body := _box("Facade", Vector3(5.4, 3.6, 2.6), facade_data["pos"], WorldBuilder.CREAM)
+		_dress_asset(str(facade_data["asset"]), Vector3.ZERO, SCALE_TABLE["house"], "plaster", float(facade_data["rot"]))
 
 
 func _build_garage() -> void:
@@ -557,11 +643,10 @@ func _build_garage() -> void:
 		{"id": "odd", "center": Vector3(6.5, 0.7, -8.7), "size": Vector3(1.9, 1.8, 1.9)},
 		{"id": "display", "center": Vector3(6.1, 1.4, -10.0), "size": Vector3(1.5, 2.4, 3.3)},
 	]
-	# Herbert's beloved chair in front of the love shelf.
+	# Herbert's beloved chair in front of the love shelf: collision stays,
+	# real Kenney chair dresses the visual.
 	var chair_seat := _box("HerbertChairSeat", Vector3(0.75, 0.12, 0.7), Vector3(6.9, 0.68, -11.35), WorldBuilder.WOOD)
-	WorldBuilder.add_box_mesh(chair_seat, Vector3(0.75, 0.9, 0.1), Vector3(0, 0.45, -0.32), WorldBuilder.WOOD)
-	for leg_pos in [Vector3(-0.3, -0.3, -0.28), Vector3(0.3, -0.3, -0.28), Vector3(-0.3, -0.3, 0.28), Vector3(0.3, -0.3, 0.28)]:
-		WorldBuilder.add_box_mesh(chair_seat, Vector3(0.08, 0.56, 0.08), leg_pos, WorldBuilder.WOOD_DARK)
+	_dress_asset("res://assets/models/kenney/house/chair.glb", Vector3(6.9, 0.68, -11.35), SCALE_TABLE["furniture"], "wood", 0.0)
 
 
 func _build_shelf_unit(base_pos: Vector3, width: float) -> void:
@@ -577,12 +662,10 @@ func _build_shelf_unit(base_pos: Vector3, width: float) -> void:
 	WorldBuilder.add_collision(body, WorldBuilder.box_shape(Vector3(width, 2.2, 0.07)), Vector3(0, 1.1, -0.08))
 	WorldBuilder.add_collision(body, WorldBuilder.box_shape(Vector3(0.09, 2.2, 0.5)), Vector3(-width / 2.0, 1.1, 0.15))
 	WorldBuilder.add_collision(body, WorldBuilder.box_shape(Vector3(0.09, 2.2, 0.5)), Vector3(width / 2.0, 1.1, 0.15))
-	WorldBuilder.add_box_mesh(unit, Vector3(width, 2.2, 0.06), Vector3(0, 1.1, -0.08), WorldBuilder.WOOD)
-	WorldBuilder.add_box_mesh(unit, Vector3(0.09, 2.2, 0.5), Vector3(-width / 2.0, 1.1, 0.15), WorldBuilder.WOOD_DARK)
-	WorldBuilder.add_box_mesh(unit, Vector3(0.09, 2.2, 0.5), Vector3(width / 2.0, 1.1, 0.15), WorldBuilder.WOOD_DARK)
 	for shelf_y in [0.55, 1.25, 1.95]:
 		WorldBuilder.add_collision(body, WorldBuilder.box_shape(Vector3(width, 0.08, 0.5)), Vector3(0, shelf_y, 0.15))
-		WorldBuilder.add_box_mesh(unit, Vector3(width, 0.08, 0.5), Vector3(0, shelf_y, 0.15), WorldBuilder.WOOD)
+	# Real Kenney bookcase dresses the shelf unit visual.
+	_dress_asset("res://assets/models/kenney/garage/bookcaseopen.glb", Vector3.ZERO, SCALE_TABLE["furniture"], "wood", 0.0)
 
 
 func _build_yellow_crate(pos: Vector3) -> void:
@@ -594,11 +677,8 @@ func _build_yellow_crate(pos: Vector3) -> void:
 	body.collision_mask = 0
 	crate.add_child(body)
 	WorldBuilder.add_collision(body, WorldBuilder.box_shape(Vector3(1.2, 0.8, 1.1)), Vector3(0, 0.4, 0))
-	WorldBuilder.add_box_mesh(crate, Vector3(1.2, 0.08, 1.1), Vector3(0, 0.04, 0), WorldBuilder.BUTTER)
-	WorldBuilder.add_box_mesh(crate, Vector3(1.2, 0.75, 0.08), Vector3(0, 0.42, 0.52), WorldBuilder.BUTTER)
-	WorldBuilder.add_box_mesh(crate, Vector3(1.2, 0.75, 0.08), Vector3(0, 0.42, -0.52), WorldBuilder.BUTTER)
-	WorldBuilder.add_box_mesh(crate, Vector3(0.08, 0.75, 1.1), Vector3(-0.56, 0.42, 0), WorldBuilder.BUTTER)
-	WorldBuilder.add_box_mesh(crate, Vector3(0.08, 0.75, 1.1), Vector3(0.56, 0.42, 0), WorldBuilder.BUTTER)
+	# Real Kenney crate dresses the yellow crate visual.
+	_dress_asset("res://assets/models/kenney/garage/cardboardboxclosed.glb", Vector3.ZERO, SCALE_TABLE["furniture"], "paper", 0.0)
 	WorldBuilder.add_label(crate, Strings.t("zone_odd"), Vector3(0, 1.15, 0.62), 0.003, 44, WorldBuilder.WOOD_DARK)
 
 
@@ -614,12 +694,10 @@ func _build_display_shelf() -> void:
 	WorldBuilder.add_collision(body, WorldBuilder.box_shape(Vector3(0.07, 2.3, 2.9)), Vector3(-0.25, 1.15, 0))
 	WorldBuilder.add_collision(body, WorldBuilder.box_shape(Vector3(0.5, 2.3, 0.09)), Vector3(0.05, 1.15, -1.42))
 	WorldBuilder.add_collision(body, WorldBuilder.box_shape(Vector3(0.5, 2.3, 0.09)), Vector3(0.05, 1.15, 1.42))
-	WorldBuilder.add_box_mesh(shelf, Vector3(0.08, 2.3, 2.9), Vector3(-0.25, 1.15, 0), WorldBuilder.WOOD_DARK)
-	WorldBuilder.add_box_mesh(shelf, Vector3(0.08, 2.3, 0.09), Vector3(0.12, 1.15, -1.42), WorldBuilder.WOOD_DARK)
-	WorldBuilder.add_box_mesh(shelf, Vector3(0.08, 2.3, 0.09), Vector3(0.12, 1.15, 1.42), WorldBuilder.WOOD_DARK)
 	for plank_y in [0.72, 1.38, 2.04]:
 		WorldBuilder.add_collision(body, WorldBuilder.box_shape(Vector3(0.5, 0.08, 2.9)), Vector3(0.05, plank_y, 0))
-		WorldBuilder.add_box_mesh(shelf, Vector3(0.5, 0.08, 2.9), Vector3(0.05, plank_y, 0), WorldBuilder.WOOD)
+	# Real Kenney shelf dresses the display shelf visual.
+	_dress_asset("res://assets/models/kenney/garage/sidetable.glb", Vector3.ZERO, SCALE_TABLE["furniture"], "wood", 0.0)
 	display_slots.clear()
 	for i in range(10):
 		display_slots.append(Vector3(6.08, 1.42, -11.25 + float(i) * 0.27))
@@ -672,10 +750,8 @@ func _build_rocking_chair() -> void:
 	chair_body = body
 	body.rotation.y = 0.45
 	body.rotation.z = deg_to_rad(9.0)  # lateral travel, permanently
-	WorldBuilder.add_box_mesh(body, Vector3(0.72, 0.1, 0.65), Vector3(0, 0.12, 0), WorldBuilder.WOOD_DARK)
-	WorldBuilder.add_box_mesh(body, Vector3(0.72, 0.85, 0.09), Vector3(0, 0.62, -0.3), WorldBuilder.WOOD_DARK)
-	for rocker_x in [-0.34, 0.34]:
-		WorldBuilder.add_box_mesh(body, Vector3(0.07, 0.07, 1.05), Vector3(rocker_x, -0.48, 0), WorldBuilder.WOOD, Vector3(0, 0, deg_to_rad(0)))
+	# Real Kenney lounge chair dresses the rocking chair visual.
+	_dress_asset("res://assets/models/kenney/house/loungechair.glb", Vector3.ZERO, SCALE_TABLE["furniture"], "wood", 0.45)
 
 
 func _build_stool() -> void:
@@ -958,6 +1034,26 @@ func _build_holdable_visual(body: Node3D, mesh_kind: String, size: Vector3, colo
 
 
 func _place_garage_objects() -> void:
+	# Garage interior dressing: real Kenney garage furniture fills the space
+	# with chaotic object piles (Job 1 location). Collision bodies for the
+	# furniture are added via _box() so the player cannot walk through them;
+	# the visual meshes are real dressed assets.
+	_box("GarageTable1", Vector3(1.5, 0.12, 1.3), Vector3(8.0, 0.85, -9.5), WorldBuilder.WOOD)
+	_dress_asset("res://assets/models/kenney/garage/table.glb", Vector3(8.0, 0.85, -9.5), SCALE_TABLE["furniture"], "wood", 0.0)
+	_box("GarageTable2", Vector3(1.3, 0.1, 1.3), Vector3(11.5, 0.8, -10.5), WorldBuilder.WOOD)
+	_dress_asset("res://assets/models/kenney/garage/sidetable.glb", Vector3(11.5, 0.8, -10.5), SCALE_TABLE["furniture"], "wood", 0.0)
+	_box("GarageCabinet", Vector3(1.2, 2.0, 0.4), Vector3(5.8, 1.0, -12.5), WorldBuilder.WOOD)
+	_dress_asset("res://assets/models/kenney/garage/kitchencabinet.glb", Vector3(5.8, 1.0, -12.5), SCALE_TABLE["furniture"], "painted_wood", 0.0)
+	_box("GarageCabinetCorner", Vector3(1.2, 2.0, 0.4), Vector3(12.2, 1.0, -12.5), WorldBuilder.WOOD)
+	_dress_asset("res://assets/models/kenney/garage/kitchencabinetcornerround.glb", Vector3(12.2, 1.0, -12.5), SCALE_TABLE["furniture"], "painted_wood", 0.0)
+	_box("GarageBarrel1", Vector3(0.6, 1.0, 0.6), Vector3(6.5, 0.5, -8.5), WorldBuilder.WOOD)
+	_dress_asset("res://assets/models/kenney/garage/barrel.glb", Vector3(6.5, 0.5, -8.5), SCALE_TABLE["furniture"], "wood", 0.0)
+	_box("GarageBarrel2", Vector3(0.6, 1.0, 0.6), Vector3(11.8, 0.5, -9.0), WorldBuilder.WOOD)
+	_dress_asset("res://assets/models/kenney/garage/barrel.glb", Vector3(11.8, 0.5, -9.0), SCALE_TABLE["furniture"], "wood", 0.0)
+	_box("GarageBox1", Vector3(0.8, 0.8, 0.8), Vector3(7.5, 0.4, -11.0), WorldBuilder.WOOD)
+	_dress_asset("res://assets/models/kenney/garage/cardboardboxopen.glb", Vector3(7.5, 0.4, -11.0), SCALE_TABLE["furniture"], "paper", 0.0)
+	_box("GarageBox2", Vector3(0.8, 0.8, 0.8), Vector3(10.5, 0.4, -9.2), WorldBuilder.WOOD)
+	_dress_asset("res://assets/models/kenney/garage/cardboardboxclosed.glb", Vector3(10.5, 0.4, -9.2), SCALE_TABLE["furniture"], "paper", 0.0)
 	var sorting: Array = GameConfig.jobs.get("sorting_objects", [])
 	var start_positions := {
 		"duck": Vector3(8.4, 0.42, -9.2),
@@ -1062,6 +1158,19 @@ func _connect_signals() -> void:
 	hud.connect("card_close_pressed", _close_card)
 	hud.connect("options_changed", func() -> void: _apply_options_from_hud(true))
 	hud.connect("rebind_changed", _on_rebind_changed)
+	hud.connect("showcase_pressed", _on_showcase_pressed)
+
+
+## Switch the running game to the Art Showcase proof scene. The showcase is a
+## standalone Node3D scene that builds the same 5 look-proof subjects shown in
+## the PR screenshots (house, street corner, workshop corner, character,
+## combined pose). It is the look-gate proof harness for Task 2: the shipped
+## game scenes are still graybox until Task 3, so the showcase is the only place
+## the restyled assets can be seen in the real build. It stays in the build
+## until all look gates pass.
+func _on_showcase_pressed() -> void:
+	AudioFx.play("ui_open", 0.6)
+	get_tree().change_scene_to_file("res://showcase.tscn")
 
 
 # ------------------------------------------------------------ game flow
