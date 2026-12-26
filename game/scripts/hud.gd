@@ -49,6 +49,7 @@ var tool_panel: PanelContainer
 
 var title_panel: ColorRect
 var title_version_label: Label
+var showcase_button_ref: Control
 var notebook_panel: PanelContainer
 var notebook_body: Label
 var notebook_hints: Label
@@ -425,7 +426,16 @@ func _build_title() -> void:
 	quit_button.pressed.connect(func() -> void: quit_pressed.emit())
 	var showcase_button := _button(box, Strings.t("showcase_button"))
 	showcase_button.pressed.connect(func() -> void: showcase_pressed.emit())
+	showcase_button_ref = showcase_button
 	title_status_label = _label(box, Strings.t("title_hint"), 15, HORIZONTAL_ALIGNMENT_CENTER, true)
+
+
+## Hide or show the Art Showcase proof-harness button on the title screen.
+## Used by the SHOWCASE_DEBUG_ENABLED flag: once all look gates pass, the
+## button is hidden from the shipped build (the scene stays for debugging).
+func set_showcase_visible(visible: bool) -> void:
+	if showcase_button_ref != null:
+		showcase_button_ref.visible = visible
 
 
 func _build_crash_dialog() -> void:

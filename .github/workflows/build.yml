@@ -148,6 +148,26 @@ jobs:
           $renderedDir = "$env:RUNNER_TEMP\\rendered_pngs"
           New-Item -ItemType Directory -Path $renderedDir -Force | Out-Null
           Copy-Item "$shots\\*.png" $renderedDir -Force
+      - name: Render in-game dressed-world screenshots (windowed)
+        shell: pwsh
+        run: |
+          $shots = "$env:GITHUB_WORKSPACE\\screenshots"
+          $out = "$env:RUNNER_TEMP\\gameshot-out.txt"
+          $err = "$env:RUNNER_TEMP\\gameshot-err.txt"
+          # Windowed run of the in-game screenshot harness: loads main.tscn,
+          # hides the HUD, drives a free camera to 8 dressed-world viewpoints.
+          $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--path','game','--rendering-driver','opengl3','-s','res://tools/game_shot.gd','--',$shots) -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+          $gameErrs = Get-Content $err -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SCRIPT ERROR|Parse Error|at: GDScript|Failed to load|empty image' } | Select-Object -Unique
+          if ($gameErrs) { Write-Host "::error::GAMEERR $($gameErrs -join ' | ')" }
+          if (Test-Path $err) { Copy-Item $err "screenshots\\game-error.log" -Force }
+          Get-Content $out -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SCREENSHOT' } | ForEach-Object { Write-Host $_ }
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          $gameShots = Get-ChildItem $shots -Filter *.png -ErrorAction SilentlyContinue
+          if (-not $gameShots) { throw "Game screenshots produced no PNGs" }
+          $gameShots | ForEach-Object { Write-Host "GAMESHOT $($_.Name) $($_.Length) bytes" }
+          $gameDir = "$env:RUNNER_TEMP\\game_pngs"
+          New-Item -ItemType Directory -Path $gameDir -Force | Out-Null
+          Copy-Item "$shots\\*.png" $gameDir -Force
       - name: Commit screenshots to branch
         if: always() && github.event_name == 'pull_request'
         shell: pwsh
@@ -182,6 +202,13 @@ jobs:
           if (Test-Path $renderedDir) {
             Copy-Item "$renderedDir\\*.png" $shots -Force
             Write-Host \"::error::COMMITSTEP restored rendered PNGs from $renderedDir\"
+          }
+          # Restore the in-game dressed-world screenshots saved by the game
+          # screenshot step (also survives the git reset --hard).
+          $gameDir = "$env:RUNNER_TEMP\\game_pngs"
+          if (Test-Path $gameDir) {
+            Copy-Item "$gameDir\\*.png" $shots -Force
+            Write-Host \"::error::COMMITSTEP restored game PNGs from $gameDir\"
           }
           git add screenshots
           if (git diff --cached --quiet) {
