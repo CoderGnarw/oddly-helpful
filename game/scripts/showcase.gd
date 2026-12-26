@@ -147,18 +147,23 @@ func _return_to_title() -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 
 
-func _process(_delta: float) -> void:
-	if Input.is_key_just_pressed(KEY_1):
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var key_event: InputEventKey = event
+	if not key_event.pressed or key_event.echo:
+		return
+	if key_event.keycode == KEY_1:
 		_apply_pose_index(1)
-	elif Input.is_key_just_pressed(KEY_2):
+	elif key_event.keycode == KEY_2:
 		_apply_pose_index(2)
-	elif Input.is_key_just_pressed(KEY_3):
+	elif key_event.keycode == KEY_3:
 		_apply_pose_index(3)
-	elif Input.is_key_just_pressed(KEY_4):
+	elif key_event.keycode == KEY_4:
 		_apply_pose_index(4)
-	elif Input.is_key_just_pressed(KEY_5):
+	elif key_event.keycode == KEY_5:
 		_apply_pose_index(5)
-	elif Input.is_key_just_pressed(KEY_ESCAPE):
+	elif key_event.keycode == KEY_ESCAPE:
 		_return_to_title()
 
 
