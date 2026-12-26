@@ -147,25 +147,19 @@ func _return_to_title() -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 
 
-func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		var key := event.physical_keycode
-		match key:
-			KEY_1:
-				_apply_pose_index(1)
-			KEY_2:
-				_apply_pose_index(2)
-			KEY_3:
-				_apply_pose_index(3)
-			KEY_4:
-				_apply_pose_index(4)
-			KEY_5:
-				_apply_pose_index(5)
-			KEY_ESCAPE:
-				_return_to_title()
-			_:
-				pass
-		get_viewport().set_input_as_handled()
+func _process(_delta: float) -> void:
+	if Input.is_key_just_pressed(KEY_1):
+		_apply_pose_index(1)
+	elif Input.is_key_just_pressed(KEY_2):
+		_apply_pose_index(2)
+	elif Input.is_key_just_pressed(KEY_3):
+		_apply_pose_index(3)
+	elif Input.is_key_just_pressed(KEY_4):
+		_apply_pose_index(4)
+	elif Input.is_key_just_pressed(KEY_5):
+		_apply_pose_index(5)
+	elif Input.is_key_just_pressed(KEY_ESCAPE):
+		_return_to_title()
 
 
 ## Lightweight DIAG emission for CI: confirms the scene built and the restyle
