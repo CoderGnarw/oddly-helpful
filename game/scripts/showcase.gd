@@ -47,6 +47,9 @@ const SCALE_TABLE := {
 
 var _camera: Camera3D
 var _poses: Dictionary = {}
+var _current_pose: String = "combined"
+var _view_label: Label
+var _ui_panel: PanelContainer
 
 
 func _ready() -> void:
@@ -57,7 +60,112 @@ func _ready() -> void:
 	_build_workshop_corner()
 	_build_character()
 	_setup_camera()
+	_build_ui()
 	_diag_build()
+	# Default view: the combined frame, so the first thing seen is all five
+	# subjects together (the scale-proof view). Cycle 1-5 for individual
+	# subjects, Esc to return to the title screen.
+	apply_pose("combined")
+	_current_pose = "combined"
+	_update_ui()
+
+
+## Build a small CanvasLayer overlay that shows the current view name and the
+## controls hint. This is the proof harness UI: it tells the reviewer which
+## subject they are looking at and how to move between them.
+func _build_ui() -> void:
+	var ui := CanvasLayer.new()
+	ui.layer = 10
+	add_child(ui)
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(1.0, 0.953, 0.878, 0.85)
+	style.border_color = Color(0.365, 0.251, 0.216, 1.0)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(10)
+	style.content_margin_left = 14.0
+	style.content_margin_right = 14.0
+	style.content_margin_top = 10.0
+	style.content_margin_bottom = 10.0
+	panel.add_theme_stylebox_override("panel", style)
+	ui.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	panel.add_child(box)
+	var title_label := Label.new()
+	title_label.text = Strings.t("showcase_title")
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.add_theme_font_size_override("font_size", 22)
+	title_label.add_theme_color_override("font_color", Color(0.365, 0.251, 0.216, 1.0))
+	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(title_label)
+	_view_label = Label.new()
+	_view_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_view_label.add_theme_font_size_override("font_size", 17)
+	_view_label.add_theme_color_override("font_color", Color(0.878, 0.471, 0.337, 1.0))
+	_view_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_view_label)
+	var hint_label := Label.new()
+	hint_label.text = Strings.t("showcase_hint")
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_label.add_theme_font_size_override("font_size", 14)
+	hint_label.add_theme_color_override("font_color", Color(0.365, 0.251, 0.216, 1.0))
+	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(hint_label)
+	# Small overlay box pinned to the top-left corner.
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.offset_left = 14.0
+	panel.offset_top = 14.0
+	panel.offset_right = 374.0
+	panel.offset_bottom = 134.0
+	_ui_panel = panel
+
+
+func _update_ui() -> void:
+	if _view_label == null:
+		return
+	var view_key := str(_current_pose)
+	var view_text := Strings.t("showcase_view_" + view_key)
+	_view_label.text = view_text
+
+
+## Cycle to a pose by number key (1-5). Maps to the five proof subjects.
+func _apply_pose_index(index: int) -> void:
+	# Stable order: house, street, workshop, character, combined.
+	var names: Array = ["house", "street", "workshop", "character", "combined"]
+	if index < 1 or index > names.size():
+		return
+	var name := str(names[index - 1])
+	if apply_pose(name):
+		_current_pose = name
+		_update_ui()
+
+
+## Return to the main game title screen.
+func _return_to_title() -> void:
+	get_tree().change_scene_to_file("res://main.tscn")
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key := event.physical_keycode
+		match key:
+			KEY_1:
+				_apply_pose_index(1)
+			KEY_2:
+				_apply_pose_index(2)
+			KEY_3:
+				_apply_pose_index(3)
+			KEY_4:
+				_apply_pose_index(4)
+			KEY_5:
+				_apply_pose_index(5)
+			KEY_ESCAPE:
+				_return_to_title()
+			_:
+				pass
+		get_viewport().set_input_as_handled()
 
 
 ## Lightweight DIAG emission for CI: confirms the scene built and the restyle

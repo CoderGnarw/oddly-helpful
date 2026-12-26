@@ -1062,6 +1062,19 @@ func _connect_signals() -> void:
 	hud.connect("card_close_pressed", _close_card)
 	hud.connect("options_changed", func() -> void: _apply_options_from_hud(true))
 	hud.connect("rebind_changed", _on_rebind_changed)
+	hud.connect("showcase_pressed", _on_showcase_pressed)
+
+
+## Switch the running game to the Art Showcase proof scene. The showcase is a
+## standalone Node3D scene that builds the same 5 look-proof subjects shown in
+## the PR screenshots (house, street corner, workshop corner, character,
+## combined pose). It is the look-gate proof harness for Task 2: the shipped
+## game scenes are still graybox until Task 3, so the showcase is the only place
+## the restyled assets can be seen in the real build. It stays in the build
+## until all look gates pass.
+func _on_showcase_pressed() -> void:
+	AudioFx.play("ui_open", 0.6)
+	get_tree().change_scene_to_file("res://showcase.tscn")
 
 
 # ------------------------------------------------------------ game flow

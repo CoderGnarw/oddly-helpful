@@ -20,6 +20,7 @@ signal card_next_pressed
 signal card_close_pressed
 signal options_changed
 signal rebind_changed(action: String, code: int)
+signal showcase_pressed
 
 const PAPER := Color(1.0, 0.953, 0.878, 0.96)
 const PAPER_SOFT := Color(1.0, 0.953, 0.878, 0.88)
@@ -422,6 +423,8 @@ func _build_title() -> void:
 		slot_button.pressed.connect(_emit_load_slot.bind("slot%d" % i))
 	var quit_button := _button(box, Strings.t("title_quit"))
 	quit_button.pressed.connect(func() -> void: quit_pressed.emit())
+	var showcase_button := _button(box, Strings.t("showcase_button"))
+	showcase_button.pressed.connect(func() -> void: showcase_pressed.emit())
 	title_status_label = _label(box, Strings.t("title_hint"), 15, HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
