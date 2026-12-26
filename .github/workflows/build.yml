@@ -127,6 +127,11 @@ jobs:
           $p = Start-Process -FilePath $env:GODOT -ArgumentList @('--path','game','--rendering-driver','opengl3','-s','res://tools/screenshot.gd','--',$shots) -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
           $renderErrs = Get-Content $err -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SCRIPT ERROR|Parse Error|at: GDScript|Failed to load|empty image' } | Select-Object -Unique
           if ($renderErrs) { Write-Host "::error::RENDERERR $($renderErrs -join ' | ')" }
+          # Persist full render stderr to the repo so the failure cause can be
+          # read back from the branch (sandbox cannot fetch CI logs).
+          if (Test-Path $err) {
+            Copy-Item $err "screenshots\\render-error.log" -Force
+          }
           Get-Content $out -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SCREENSHOT' } | ForEach-Object { Write-Host $_ }
           # Save DIAG lines to a temp file OUTSIDE the repo so they survive
           # the commit step's git reset --hard (job logs live on a host-blocked
@@ -144,12 +149,14 @@ jobs:
           New-Item -ItemType Directory -Path $renderedDir -Force | Out-Null
           Copy-Item "$shots\\*.png" $renderedDir -Force
       - name: Commit screenshots to branch
+        if: always() && github.event_name == 'pull_request'
         shell: pwsh
+        continue-on-error: true
         run: |
           $shots = "$env:GITHUB_WORKSPACE\\screenshots"
           $pngs = Get-ChildItem $shots -Filter *.png -ErrorAction SilentlyContinue
-          if (-not $pngs) { Write-Host "::error::COMMITSTEP no screenshot PNGs found in $shots"; exit 0 }
-          $pngs | ForEach-Object { Write-Host "::error::COMMITSTEP found $($_.Name) $($_.Length) bytes" }
+          if ($pngs) { $pngs | ForEach-Object { Write-Host "::error::COMMITSTEP found $($_.Name) $($_.Length) bytes" } }
+          else { Write-Host "::error::COMMITSTEP no screenshot PNGs found in $shots" }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # On pull_request events actions/checkout is a detached HEAD at the
